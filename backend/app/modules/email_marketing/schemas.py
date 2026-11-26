@@ -139,12 +139,22 @@ class CampaignOut(CampaignIn):
     failed: int
     cancelled: int
     pending: int
+    # Opens are an estimate (images loaded); bounces are read from the SMTP mailbox.
+    opened: int = 0
+    clicked: int = 0
+    bounced: int = 0
 
 
 class RecipientOut(BaseModel):
     email: str
     status: str
     sent_at: datetime | None
+    opened_at: datetime | None = None
+    open_count: int = 0
+    clicked_at: datetime | None = None
+    click_count: int = 0
+    bounce_type: Literal["HARD", "SOFT"] | None = None
+    bounce_detail: str | None = None
 
 
 class CampaignReport(BaseModel):

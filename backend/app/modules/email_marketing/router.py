@@ -1,15 +1,16 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import audit
 from app.core.authorization import AuthContext, require
 from app.core.db import get_session
-from app.core.errors import PermissionDenied, ValidationFailed
-from app.modules.email_marketing import campaigns, service
+from app.core.errors import NotFound, PermissionDenied, ValidationFailed
+from app.modules.email_marketing import campaigns, rendering, service, tracking
+from app.modules.email_marketing.models import MarketingCampaign
 from app.modules.email_marketing.schemas import (
     CampaignIn,
     CampaignOut,
@@ -22,6 +23,7 @@ from app.modules.email_marketing.schemas import (
     MarketingLeadOut,
     SmtpConfig,
     SmtpSetup,
+    TemplateBlock,
     TemplateIn,
     TemplateOut,
     WorkspaceCreate,
@@ -190,6 +192,31 @@ async def assign_smtp(
         after={"account_id": data.account_id},
     )
     return data
+
+
+@public_router.get("/t/{token}/open.gif", include_in_schema=False)
+async def track_open(token: uuid.UUID, session: Session) -> Response:
+    await tracking.record_open(session, token)
+    # Always the image, known token or not: a mail app shows nothing either way.
+    return Response(
+        tracking.PIXEL,
+        media_type="image/gif",
+        headers={"Cache-Control": "no-store, max-age=0", "Referrer-Policy": "no-referrer"},
+    )
+
+
+@public_router.get("/t/{token}/click/{number}", include_in_schema=False)
+async def track_click(token: uuid.UUID, number: int, session: Session) -> Response:
+    recipient = await tracking.record_click(session, token)
+    campaign = await session.get(MarketingCampaign, recipient.campaign_id) if recipient else None
+    links = (
+        rendering.tracked_links([TemplateBlock.model_validate(b) for b in campaign.blocks])
+        if campaign
+        else []
+    )
+    if not 0 <= number < len(links):
+        raise NotFound("Link not found.")
+    return RedirectResponse(links[number], status_code=302, headers={"Cache-Control": "no-store"})
 
 
 @public_router.get("/unsubscribe/{token}", response_class=HTMLResponse)

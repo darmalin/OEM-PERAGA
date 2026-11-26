@@ -222,7 +222,10 @@ async def save_lead(
     return lead_out(lead, groups)
 
 
-def campaign_out(campaign: MarketingCampaign, counts: Counter[str]) -> CampaignOut:
+def campaign_out(
+    campaign: MarketingCampaign, counts: Counter[str], engaged: Counter[str] | None = None
+) -> CampaignOut:
+    engaged = engaged or Counter()
     sent = counts["SENT"]
     failed = counts["FAILED"]
     cancelled = counts["CANCELLED"]
@@ -248,7 +251,32 @@ def campaign_out(campaign: MarketingCampaign, counts: Counter[str]) -> CampaignO
         failed=failed,
         cancelled=cancelled,
         pending=pending,
+        opened=engaged["opened"],
+        clicked=engaged["clicked"],
+        bounced=engaged["bounced"],
     )
+
+
+async def _engagement(
+    session: AsyncSession, campaign_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, Counter[str]]:
+    """Opened, clicked and bounced recipients per campaign."""
+    out: dict[uuid.UUID, Counter[str]] = {i: Counter() for i in campaign_ids}
+    if not campaign_ids:
+        return out
+    rows = await session.execute(
+        select(
+            MarketingRecipient.campaign_id,
+            func.count(MarketingRecipient.opened_at),
+            func.count(MarketingRecipient.clicked_at),
+            func.count(MarketingRecipient.bounce_type),
+        )
+        .where(MarketingRecipient.campaign_id.in_(campaign_ids))
+        .group_by(MarketingRecipient.campaign_id)
+    )
+    for campaign_id, opened, clicked, bounced in rows:
+        out[campaign_id].update(opened=opened, clicked=clicked, bounced=bounced)
+    return out
 
 
 async def list_campaigns(session: AsyncSession, workspace_id: uuid.UUID) -> list[CampaignOut]:
@@ -269,7 +297,8 @@ async def list_campaigns(session: AsyncSession, workspace_id: uuid.UUID) -> list
         )
         for campaign_id, status, count in rows:
             counts[campaign_id][status] = count
-    return [campaign_out(campaign, counts[campaign.id]) for campaign in campaigns]
+    engaged = await _engagement(session, list(counts))
+    return [campaign_out(c, counts[c.id], engaged[c.id]) for c in campaigns]
 
 
 async def create_campaign(
@@ -300,16 +329,30 @@ async def campaign_report(
 ) -> CampaignReport:
     campaign = await scoped_record(session, MarketingCampaign, workspace_id, campaign_id)
     rows = await session.execute(
-        select(EmailJob.recipient, EmailJob.status, EmailJob.sent_at)
+        select(EmailJob.recipient, EmailJob.status, EmailJob.sent_at, MarketingRecipient)
         .join(MarketingRecipient, MarketingRecipient.job_id == EmailJob.id)
         .where(MarketingRecipient.campaign_id == campaign.id)
         .order_by(EmailJob.recipient)
     )
     recipients = [
-        RecipientOut(email=email, status=status, sent_at=sent_at) for email, status, sent_at in rows
+        RecipientOut(
+            email=email,
+            status=status,
+            sent_at=sent_at,
+            opened_at=r.opened_at,
+            open_count=r.open_count,
+            clicked_at=r.clicked_at,
+            click_count=r.click_count,
+            bounce_type=r.bounce_type,
+            bounce_detail=r.bounce_detail,
+        )
+        for email, status, sent_at, r in rows
     ]
+    engaged = await _engagement(session, [campaign.id])
     return CampaignReport(
-        campaign=campaign_out(campaign, Counter(row.status for row in recipients)),
+        campaign=campaign_out(
+            campaign, Counter(row.status for row in recipients), engaged[campaign.id]
+        ),
         recipients=recipients,
     )
 
@@ -332,6 +375,7 @@ async def queue_campaign(
                 MarketingLead.workspace_id == workspace.id,
                 MarketingLead.opted_in.is_(True),
                 MarketingLead.unsubscribed.is_(False),
+                MarketingLead.bounced_at.is_(None),
             )
             .order_by(MarketingLead.id)
             .limit(MAX_RECIPIENTS + 1)

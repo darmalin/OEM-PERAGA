@@ -313,24 +313,41 @@ export function Reporting({ id }: { id: string }) {
         {report.isPending ? <TableSkeleton rows={3} /> : report.isError ? <ErrorState error={report.error} onRetry={() => void report.refetch()} /> : (
           <>
             <Progress campaign={report.data.campaign} />
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
               {([["Total", report.data.campaign.total], ["Sent", report.data.campaign.sent], ["Pending", report.data.campaign.pending],
-                ["Failed", report.data.campaign.failed], ["Cancelled", report.data.campaign.cancelled]] as const).map(([label, count]) => (
+                ["Failed", report.data.campaign.failed], ["Cancelled", report.data.campaign.cancelled],
+                ["Opened", report.data.campaign.opened], ["Clicked", report.data.campaign.clicked], ["Bounced", report.data.campaign.bounced]] as const).map(([label, count]) => (
                 <div key={label} className="rounded-md border border-line p-3">
-                  <dt className="text-sm text-muted">{label}</dt><dd className="text-xl font-semibold">{count}</dd>
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="text-xl font-semibold">
+                    {count}
+                    {/* Engagement as a share of the emails that went out. */}
+                    {["Opened", "Clicked", "Bounced"].includes(label) && report.data.campaign.sent > 0 ? (
+                      <span className="ml-1 text-sm font-normal text-muted">{Math.round((100 * count) / report.data.campaign.sent)}%</span>
+                    ) : null}
+                  </dd>
                 </div>
               ))}
             </dl>
+            <p className="text-sm text-muted">
+              Opened is an estimate: some mail apps load images by themselves, and others block them. Clicked is exact.
+              Bounces are read from the sending mailbox every 10 minutes. Spam reports are not available with cPanel email.
+            </p>
             {report.data.recipients.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead><tr>{["Recipient", "Status", "Sent time"].map((label) => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
+                  <thead><tr>{["Recipient", "Status", "Sent time", "Opened", "Clicked", "Bounce"].map((label) => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr></thead>
                   <tbody className="divide-y divide-line">
                     {report.data.recipients.map((recipient) => (
                       <tr key={recipient.email} className="border-t border-line">
                         <td className="px-3 py-2">{recipient.email}</td>
                         <td className="px-3 py-2 capitalize">{recipient.status.toLowerCase()}</td>
                         <td className="px-3 py-2">{recipient.sent_at ? formatDateTime(recipient.sent_at) : "—"}</td>
+                        <td className="px-3 py-2">{recipient.opened_at ? `${formatDateTime(recipient.opened_at)} (${recipient.open_count}×)` : "—"}</td>
+                        <td className="px-3 py-2">{recipient.clicked_at ? `${formatDateTime(recipient.clicked_at)} (${recipient.click_count}×)` : "—"}</td>
+                        <td className="px-3 py-2" title={recipient.bounce_detail ?? undefined}>
+                          {recipient.bounce_type === "HARD" ? "Hard: address not found" : recipient.bounce_type === "SOFT" ? "Soft: try again later" : "—"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

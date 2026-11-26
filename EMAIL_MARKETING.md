@@ -24,6 +24,23 @@ Setup can also assign a suitable existing shared SMTP account.
 
 ## Change log
 
+### 2026-11-26 · Opens, clicks and bounces (migration 0044)
+
+- Reporting shows **Opened**, **Clicked** and **Bounced** per campaign and per recipient.
+- Opened comes from a 1x1 image in the email and is an estimate: Apple Mail loads images by
+  itself (counted as opened), and readers who block images are not counted. A click also counts
+  as an open.
+- Clicked: links in the email go through `/api/v1/public/email-marketing/t/{token}/click/{n}`,
+  which records the click and redirects to the campaign's own link number `n` only. The
+  unsubscribe link is never tracked.
+- Bounced: every 10 minutes the worker reads unread mail from `mailer-daemon`/`postmaster` in
+  each campaign SMTP account's INBOX over IMAP (port 993, same host and login as the SMTP, as
+  cPanel sets it up). A report that matches a campaign email is marked read; other mail is left
+  alone. Hard (5.x.x) or soft (4.x.x); a hard bounce stops later campaigns to that address.
+  Settings: `EMS_MARKETING_BOUNCE_CHECK`, `EMS_MARKETING_BOUNCE_IMAP_PORT`.
+- No spam status: cPanel gets no complaint reports from Gmail, Yahoo or Outlook. That needs a
+  sending provider with feedback (Amazon SES, Brevo, Mailgun).
+
 ### 2026-11-26 · Visitor EDM template
 
 - Saved `VISITOR_EDM 1 (final)` in the staging workspace `test`. The template

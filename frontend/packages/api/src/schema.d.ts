@@ -4228,6 +4228,21 @@ export interface components {
             cancelled: number;
             /** Pending */
             pending: number;
+            /**
+             * Opened
+             * @default 0
+             */
+            opened: number;
+            /**
+             * Clicked
+             * @default 0
+             */
+            clicked: number;
+            /**
+             * Bounced
+             * @default 0
+             */
+            bounced: number;
         };
         /** CampaignReport */
         CampaignReport: {
@@ -8370,6 +8385,24 @@ export interface components {
             status: string;
             /** Sent At */
             sent_at: string | null;
+            /** Opened At */
+            opened_at?: string | null;
+            /**
+             * Open Count
+             * @default 0
+             */
+            open_count: number;
+            /** Clicked At */
+            clicked_at?: string | null;
+            /**
+             * Click Count
+             * @default 0
+             */
+            click_count: number;
+            /** Bounce Type */
+            bounce_type?: ("HARD" | "SOFT") | null;
+            /** Bounce Detail */
+            bounce_detail?: string | null;
         };
         /**
          * RegistrationChannel

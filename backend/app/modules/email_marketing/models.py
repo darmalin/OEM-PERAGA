@@ -1,7 +1,17 @@
 import uuid
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +69,8 @@ class MarketingLead(UUIDPk, Timestamps, Base):
     opted_in: Mapped[bool] = mapped_column(Boolean)
     unsubscribe_token: Mapped[uuid.UUID] = mapped_column(default=uuid.uuid4, unique=True)
     unsubscribed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # A hard bounce: the address does not exist, so later campaigns skip it.
+    bounced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class MarketingGroupMember(Base):
@@ -87,7 +99,13 @@ class MarketingCampaign(UUIDPk, Timestamps, Base):
 
 
 class MarketingRecipient(Base):
+    """One lead in one campaign, with what came back: opens and clicks seen through the
+    tracking links, and a bounce read from the SMTP account's mailbox."""
+
     __tablename__ = "email_marketing_recipients"
+    __table_args__ = (
+        CheckConstraint("bounce_type IS NULL OR bounce_type IN ('HARD', 'SOFT')", "bounce_type"),
+    )
 
     campaign_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("email_marketing_campaigns.id"), primary_key=True
@@ -96,3 +114,14 @@ class MarketingRecipient(Base):
         ForeignKey("email_marketing_leads.id"), primary_key=True
     )
     job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("email_jobs.id"), unique=True)
+    # In the open pixel and click links; unguessable, unlike the time-ordered ids.
+    track_token: Mapped[uuid.UUID] = mapped_column(
+        unique=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    open_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    clicked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    click_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    bounced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bounce_type: Mapped[str | None] = mapped_column(String(4))  # HARD or SOFT
+    bounce_detail: Mapped[str | None] = mapped_column(String(300))

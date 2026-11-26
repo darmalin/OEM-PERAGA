@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     # Team inbox that gets every order alert too, besides the lead's owner (owner, 2026-11-18), so
     # a lead without an owner is still seen. Comma-separated for several. Empty: owner only.
     order_alert_email: str = ""
+    # Email marketing bounces are read from each campaign SMTP account's mailbox over IMAP (SSL),
+    # on the same host and login as its SMTP (cPanel). False stops reading.
+    marketing_bounce_check: bool = True
+    marketing_bounce_imap_port: int = 993
     campaign_submissions_per_ip_per_hour: int = 20
     campaign_submissions_per_link_per_hour: int = 1000
 

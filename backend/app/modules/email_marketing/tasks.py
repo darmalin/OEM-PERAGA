@@ -1,20 +1,30 @@
+import asyncio
 import uuid
 from typing import Any
 
+import structlog
 from sqlalchemy import select, text
 
 from app.core import outbox
 from app.core.config import get_settings
 from app.core.db import task_session
 from app.core.email import OutgoingEmail, TransientEmailError
-from app.modules.email_marketing import rendering
+from app.modules.email_marketing import rendering, tracking
 from app.modules.email_marketing.campaigns import TASK
-from app.modules.email_marketing.models import MarketingCampaign, MarketingLead, MarketingRecipient
+from app.modules.email_marketing.models import (
+    MarketingCampaign,
+    MarketingLead,
+    MarketingRecipient,
+    MarketingWorkspace,
+)
 from app.modules.email_marketing.schemas import TemplateBlock
 from app.modules.mail import service as mail
 from app.modules.mail import tasks as delivery
 from app.modules.mail.rules import EmailEvent, EmailJobStatus
 from app.worker import celery_app, run_async
+
+logger = structlog.get_logger("email_marketing.tasks")
+BOUNCES_TASK = "email_marketing.collect_bounces"
 
 
 async def send_campaign_email(event_id: uuid.UUID, *, final_attempt: bool = False) -> str | None:
@@ -53,6 +63,16 @@ async def send_campaign_email(event_id: uuid.UUID, *, final_attempt: bool = Fals
             await session.commit()
             return EmailJobStatus.FAILED
         campaign, lead = row
+        if lead.bounced_at is not None:
+            await mail.record_result(
+                session,
+                job,
+                EmailJobStatus.CANCELLED,
+                EmailEvent.CANCELLED,
+                detail="Address bounced before.",
+            )
+            await session.commit()
+            return EmailJobStatus.CANCELLED
         if not lead.opted_in or lead.unsubscribed:
             await mail.record_result(
                 session,
@@ -75,9 +95,15 @@ async def send_campaign_email(event_id: uuid.UUID, *, final_attempt: bool = Fals
             await session.commit()
             return EmailJobStatus.FAILED
         base = get_settings().public_base_url.rstrip("/")
-        url = f"{base}/api/v1/public/email-marketing/unsubscribe/{lead.unsubscribe_token}"
+        public = f"{base}/api/v1/public/email-marketing"
+        recipient = await session.scalar(
+            select(MarketingRecipient).where(MarketingRecipient.job_id == job.id)
+        )
+        assert recipient is not None  # noqa: S101 - found in the join above
         html, plain = rendering.render(
-            [TemplateBlock.model_validate(block) for block in campaign.blocks], url
+            [TemplateBlock.model_validate(block) for block in campaign.blocks],
+            f"{public}/unsubscribe/{lead.unsubscribe_token}",
+            rendering.Tracking(f"{public}/t/{recipient.track_token}"),
         )
         email = OutgoingEmail(to=job.recipient, subject=campaign.subject, html=html, text=plain)
         await mail.begin_attempt(session, job, smtp=smtp)
@@ -96,3 +122,46 @@ def deliver_campaign(self: Any, event_id: str) -> str | None:
         )
     except TransientEmailError as exc:
         raise self.retry(exc=exc, countdown=delivery.retry_countdown(self.request.retries)) from exc
+
+
+async def collect_bounces() -> int:
+    """Read bounce reports from every SMTP account a workspace sends with; returns how many
+    matched a campaign email. An account that fails is logged and skipped."""
+    if not get_settings().marketing_bounce_check:
+        return 0
+    async with task_session() as session:
+        ids = set(
+            await session.scalars(
+                select(MarketingWorkspace.smtp_account_id).where(
+                    MarketingWorkspace.smtp_account_id.is_not(None)
+                )
+            )
+        )
+        accounts = [account for i in ids if (account := await mail.marketing_account(session, i))]
+    matched = 0
+    for account in accounts:
+        try:
+            messages = await asyncio.to_thread(tracking.fetch_bounces, account)
+        except Exception as exc:  # one mailbox failing must not stop the rest
+            logger.warning("bounce mailbox unreadable", host=account.host, error=type(exc).__name__)
+            continue
+        read: list[bytes] = []
+        async with task_session() as session:
+            for uid, raw in messages:
+                bounce = tracking.parse_bounce(raw)
+                if bounce is not None and await tracking.record_bounce(session, bounce):
+                    read.append(uid)
+            await session.commit()
+        try:
+            await asyncio.to_thread(tracking.mark_read, account, read)
+        except Exception as exc:  # recorded already; reading a report twice is harmless
+            logger.warning(
+                "bounce mailbox not updated", host=account.host, error=type(exc).__name__
+            )
+        matched += len(read)
+    return matched
+
+
+@celery_app.task(name=BOUNCES_TASK)
+def collect_bounces_task() -> int:
+    return run_async(collect_bounces())

@@ -5,6 +5,15 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Email marketing opens, clicks and bounces (2026-11-26).
+
+- Campaign Reporting shows **Opened** (estimate, from an image), **Clicked** (exact, through a
+  redirect to the campaign's own links), and **Bounced** (hard or soft, read every 10 minutes
+  from the campaign SMTP mailbox over IMAP, as cPanel provides). A hard bounce stops later
+  campaigns to that address. No spam status with cPanel. Migration 0044; new settings
+  `EMS_MARKETING_BOUNCE_CHECK` and `EMS_MARKETING_BOUNCE_IMAP_PORT` (defaults fine). Details in
+  `EMAIL_MARKETING.md`.
+
 Closed leads and returning exhibitors (2026-11-26).
 
 - **Won stage**: an exhibitor can be marked **Won** once it took part (final, like Lost; both can

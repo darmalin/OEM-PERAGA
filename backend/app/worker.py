@@ -30,6 +30,8 @@ celery_app.conf.update(
         "dispatch-outbox": {"task": "core.dispatch_outbox", "schedule": 5.0},
         "purge-idempotency-keys": {"task": "core.purge_idempotency_keys", "schedule": 3600.0},
         "cleanup-exports": {"task": "importexport.cleanup_exports", "schedule": 3600.0},
+        # Email marketing bounces from the campaign SMTP mailboxes (no-op when none is set).
+        "marketing-bounces": {"task": "email_marketing.collect_bounces", "schedule": 600.0},
         # No-op until EMS_FOLLOWUP_REMINDERS_ENABLED (open decision D4).
         "followup-reminders": {
             "task": "telemarketing.queue_followup_reminders",
