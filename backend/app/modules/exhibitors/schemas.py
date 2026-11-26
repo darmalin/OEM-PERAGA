@@ -36,6 +36,34 @@ class ExhibitorLeadCreateIn(ExhibitorLeadFields):
     email: str = Field(max_length=320)
 
 
+class LeadCopyIn(BaseModel):
+    """Leads of another edition to copy into `edition_id` as new leads."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_edition_id: uuid.UUID
+    edition_id: uuid.UUID
+    lead_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def _two_editions(self) -> "LeadCopyIn":
+        if self.source_edition_id == self.edition_id:
+            raise ValueError("Choose another edition to copy from.")
+        return self
+
+
+class LeadCopySkippedOut(BaseModel):
+    lead_id: uuid.UUID
+    company_name: str
+    email: str
+    reason: str
+
+
+class LeadCopyOut(BaseModel):
+    copied: int
+    skipped: list[LeadCopySkippedOut]
+
+
 class ExhibitorLeadUpdateIn(ExhibitorLeadFields):
     version: int
 
@@ -221,8 +249,8 @@ class PortalAccountUpdateIn(BaseModel):
 class ConvertOut(BaseModel):
     lead: ExhibitorLeadOut
     contract_number: str
-    # None when the account already has a password (an exhibitor from another edition).
-    invitation: InvitationOut | None
+    # PASSWORD_RESET when the account already has a password (an exhibitor from another edition).
+    invitation: InvitationOut
 
 
 class ContractFieldsIn(BaseModel):
@@ -450,6 +478,8 @@ class PortalExhibitorOut(BaseModel):
     contract_number: str | None
     contract_status: str | None
     payment_state: PaymentState | None = None
+    # Past edition: its order forms and orders are kept but not shown in the portal.
+    order_forms_hidden: bool = False
 
 
 class PortalMeOut(BaseModel):

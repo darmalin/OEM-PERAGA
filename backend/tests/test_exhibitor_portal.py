@@ -200,7 +200,8 @@ async def test_returning_exhibitor_reuses_the_account() -> None:
 
     _, super_admin = await actor(RoleGrant("SUPER_ADMIN"))
     again = await exhibitor(super_admin, next_year)
-    assert again["invitation"] is None  # already has a password
+    # Already has a password: the link resets it, and the old password still works until then.
+    assert again["invitation"]["purpose"] == "PASSWORD_RESET"
     me = (await portal.get(f"{PORTAL}/auth/me")).json()
     assert {e["edition_id"] for e in me["exhibitors"]} == {str(edition.id), str(next_year.id)}
 

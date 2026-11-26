@@ -62,7 +62,10 @@ export function App() {
   } else {
     const out = () => setSession({ kind: "out" });
     if (!target || !record) body = <NotFound />;
-    else if (target.page === "forms") body = <OrderFormsPage record={record} onSignedOut={out} />;
+    else if (record.order_forms_hidden && (target.page === "forms" || target.page === "form" || target.page === "review")) {
+      // A past edition's orders are kept but not shown here (owner request 2026-11-26).
+      body = <PageBody className="items-center py-16"><Notice>The order forms of this exhibition are closed. Contact your sales person if you need your past orders.</Notice></PageBody>;
+    } else if (target.page === "forms") body = <OrderFormsPage record={record} onSignedOut={out} />;
     else if (target.page === "form") body = <OrderFormPage key={target.code} record={record} code={target.code} onSignedOut={out} />;
     else if (target.page === "review") body = <OrderReviewPage key={target.code} record={record} code={target.code} onSignedOut={out} />;
     else if (target.page === "contract") body = <ContractPage record={record} onSignedOut={out} />;
@@ -105,7 +108,7 @@ function Header({ record, section, me, onSignOut }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const base = record ? `/e/${record.exhibitor_lead_id}` : null;
   const links: [Section, string, string][] = base
-    ? [["home", "Home", base], ["contract", "Contract & Payments", `${base}/contract`], ["forms", "Order Forms", `${base}/forms`]]
+    ? [["home", "Home", base], ["contract", "Contract & Payments", `${base}/contract`], ...(record?.order_forms_hidden ? [] : [["forms", "Order Forms", `${base}/forms`] as [Section, string, string]])]
     : [];
   const go = (to: string) => (e: { preventDefault: () => void }) => { e.preventDefault(); setMenuOpen(false); navigate(to); };
 

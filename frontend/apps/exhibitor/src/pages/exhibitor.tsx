@@ -11,7 +11,7 @@ type Forms = Schemas["PortalOrderFormsOut"];
 type Loaded = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; contract: Contract; payments: Payments; forms: Forms | null };
 
 /** Contract, payments, and order forms of one exhibitor, with a 401 handing the session back. */
-function useExhibitor(id: string, onSignedOut: () => void) {
+function useExhibitor(id: string, onSignedOut: () => void, withForms = true) {
   const [state, setState] = useState<Loaded>({ kind: "loading" });
   // Confirmation of the last change; the contract panel remounts with the new version.
   const [flash, setFlash] = useState<string | null>(null);
@@ -32,8 +32,8 @@ function useExhibitor(id: string, onSignedOut: () => void) {
       Promise.all([
         call(api.GET("/api/v1/portal/exhibitors/{lead_id}/contract", path)),
         call(api.GET("/api/v1/portal/exhibitors/{lead_id}/payments", path)),
-        // The home still shows without the order forms if they fail to load.
-        call(api.GET("/api/v1/portal/exhibitors/{lead_id}/order-forms", path)).catch(() => null),
+        // The home still shows without the order forms if they fail to load, or are hidden.
+        withForms ? call(api.GET("/api/v1/portal/exhibitors/{lead_id}/order-forms", path)).catch(() => null) : null,
       ])
         .then(([contract, payments, forms]) => {
           setState({ kind: "ready", contract, payments, forms });
@@ -41,7 +41,7 @@ function useExhibitor(id: string, onSignedOut: () => void) {
         })
         .catch(failed);
     },
-    [id, failed],
+    [id, failed, withForms],
   );
 
   useEffect(() => load(), [load]);
@@ -58,7 +58,7 @@ function link(to: string) {
  */
 export function ExhibitorPage({ record, onSignedOut }: { record: ExhibitorRecord; onSignedOut: () => void }) {
   const id = record.exhibitor_lead_id;
-  const { state, load } = useExhibitor(id, onSignedOut);
+  const { state, load } = useExhibitor(id, onSignedOut, !record.order_forms_hidden);
   return (
     <PageBody>
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-[12px] bg-primary px-7 py-6 text-on-primary max-sm:px-5">
@@ -86,7 +86,7 @@ export function ExhibitorPage({ record, onSignedOut }: { record: ExhibitorRecord
               </HomeLink>
             </section>
           </div>
-          <FormsCard leadId={id} forms={state.forms} />
+          {record.order_forms_hidden ? null : <FormsCard leadId={id} forms={state.forms} />}
           <ShowDate record={record} />
         </div>
       )}
@@ -184,7 +184,7 @@ function ShowDate({ record }: { record: ExhibitorRecord }) {
 /** Contract and booth payments, on their own page as in the old manual's menu. */
 export function ContractPage({ record, onSignedOut }: { record: ExhibitorRecord; onSignedOut: () => void }) {
   const id = record.exhibitor_lead_id;
-  const { state, flash, load, failed } = useExhibitor(id, onSignedOut);
+  const { state, flash, load, failed } = useExhibitor(id, onSignedOut, !record.order_forms_hidden);
   // "#payments" from the home card: scroll once the panels are there.
   useEffect(() => {
     if (state.kind === "ready" && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });

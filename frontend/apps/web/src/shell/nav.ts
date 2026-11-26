@@ -5,6 +5,7 @@ import {
   Building2,
   ClipboardList,
   ClipboardPen,
+  CopyPlus,
   DoorOpen,
   FileDown,
   FileUp,
@@ -25,6 +26,7 @@ import {
   Settings2,
   ShieldCheck,
   Smartphone,
+  Store,
   Signpost,
   Tags,
   TrendingUp,
@@ -79,13 +81,22 @@ export const PANELS: PanelDef[] = [
         ],
       },
       {
-        label: "Exhibitors",
+        // Selling a booth, up to Convert.
+        label: "Sales",
         items: [
           { label: "Exhibitor Leads", to: "/app/exhibitor-leads", icon: Handshake, perms: ["exhibitor_lead.read"] },
           { label: "Booths", to: "/app/booths", icon: LayoutGrid, perms: ["booth.manage", "exhibitor_lead.read"] },
+          { label: "Quotation Settings", to: "/app/quotation-settings", icon: FileText, perms: ["booth.manage"] },
+        ],
+      },
+      {
+        // Converted leads and what they order (owner request 2026-11-26).
+        label: "Exhibitors",
+        items: [
+          { label: "Exhibitors", to: "/app/exhibitors", icon: Store, perms: ["exhibitor_lead.read"] },
           { label: "Orders", to: "/app/exhibitor-orders", icon: PackageCheck, perms: ["exhibitor_lead.read"] },
           { label: "Order Forms", to: "/app/order-forms", icon: ClipboardPen, perms: ["order_form.manage"] },
-          { label: "Quotation Settings", to: "/app/quotation-settings", icon: FileText, perms: ["booth.manage"] },
+          { label: "Copy Exhibitors", to: "/app/exhibitors/copy", icon: CopyPlus, perms: ["exhibitor_lead.create"] },
         ],
       },
       {

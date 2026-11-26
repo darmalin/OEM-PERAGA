@@ -50,13 +50,7 @@ function Convert() {
         {lead.isPending ? <FormSkeleton /> : lead.isError ? <ErrorState error={lead.error} /> : result ? (
           <>
             <Section title={`Contract ${result.contract_number}`}>
-              {result.invitation ? (
-                <InvitationLink invitation={result.invitation} email={result.lead.email} timezone={edition?.timezone} />
-              ) : (
-                <p className="max-w-2xl text-[13px] text-muted">
-                  {result.lead.email} already has a portal account from another edition. This edition now shows in their portal; no new link is needed.
-                </p>
-              )}
+              <InvitationLink invitation={result.invitation} email={result.lead.email} timezone={edition?.timezone} />
             </Section>
             <FormActions>{toLead}</FormActions>
           </>
@@ -75,7 +69,7 @@ function Convert() {
               <ul className="mt-4 max-w-2xl list-disc space-y-1 pl-5 text-[13px] text-muted">
                 <li>The lead becomes an Exhibitor and keeps its booth.</li>
                 <li>A Draft contract is made with the next contract number and the booth price.</li>
-                <li>A portal account is made for {lead.data.email}, with a one-time link to set its password.</li>
+                <li>A portal account is made for {lead.data.email}, with a one-time link to set its password. If the email already has an account from another edition, the link sets a new password instead.</li>
               </ul>
             </Section>
             <FormActions>

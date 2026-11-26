@@ -5,7 +5,7 @@ import { LayoutGrid, Loader2, Plus, UserRound } from "lucide-react";
 import { useState } from "react";
 
 import { type BoardMove, boardMoves } from "@/features/exhibitors/board-moves";
-import { type ExhibitorLead, STAGES } from "@/features/exhibitors/queries";
+import { type ExhibitorLead, LEAD_STAGES } from "@/features/exhibitors/queries";
 import { ExhibitorViewSwitch } from "@/features/exhibitors/view-switch";
 import { can, useMe } from "@/lib/auth";
 import { useEdition } from "@/lib/edition";
@@ -29,7 +29,7 @@ interface PageOf<T> {
   total: number;
 }
 
-type Stage = (typeof STAGES)[number];
+type Stage = (typeof LEAD_STAGES)[number];
 type Perms = { update: boolean; invite: boolean };
 type OnMove = (lead: ExhibitorLead, move: BoardMove) => void;
 const DRAG_TYPE = "application/x-ems-exhibitor-lead";
@@ -44,7 +44,7 @@ function ExhibitorBoard() {
   const me = useMe();
   const { edition } = useEdition();
   const columns = useQueries({
-    queries: STAGES.map((stage) => ({
+    queries: LEAD_STAGES.map((stage) => ({
       queryKey: ["exhibitor-leads", edition?.id, "board", stage],
       enabled: Boolean(edition),
       placeholderData: keepPreviousData,
@@ -99,7 +99,7 @@ function ExhibitorBoard() {
       />
       <Panel>
         <div className="flex gap-3 overflow-x-auto p-4" role="list" aria-label="Stage columns">
-          {STAGES.map((stage, i) => (
+          {LEAD_STAGES.map((stage, i) => (
             <Column key={stage} stage={stage} query={columns[i]!} perms={perms} onMove={onMove} moving={moving} />
           ))}
         </div>

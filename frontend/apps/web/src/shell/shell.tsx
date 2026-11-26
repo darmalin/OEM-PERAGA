@@ -33,6 +33,11 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Existing registration detail URLs belong to the Visitor Leads workspace.
   const navigationPath = path.replace(/^\/app\/registrations(?=\/|$)/, "/app/visitor-leads/registrations");
+  // The most specific item wins: /app/exhibitors/copy is Copy Exhibitors, not Exhibitors.
+  const current = panel.groups
+    .flatMap((g) => g.items.map((i) => i.to))
+    .filter((to) => isActive(navigationPath, to, panel.home))
+    .sort((a, b) => b.length - a.length)[0];
   return (
     <nav aria-label={`${panel.label} navigation`} className="brand-nav flex h-full flex-col gap-1 overflow-y-auto px-3 py-4">
       {panels.length > 1 ? (
@@ -58,13 +63,13 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
           {g.label ? <p className="px-2 pt-2 pb-1 text-[12px] font-medium text-label">{g.label}</p> : null}
           <ul className="flex flex-col gap-0.5">
             {g.items.map((item) => {
-              const active = isActive(navigationPath, item.to, panel.home);
+              const active = item.to === current;
               return (
                 <li key={item.to}>
                   <Link
                     to={item.to as "/"}
                     // Router also sets aria-current; panel roots must not match every child page.
-                    activeOptions={{ exact: item.to.split("/").length <= 2, includeSearch: false }}
+                    activeOptions={{ exact: item.to !== current || item.to.split("/").length <= 2, includeSearch: false }}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(

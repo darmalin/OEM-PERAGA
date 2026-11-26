@@ -45,6 +45,8 @@ import { Route as AppExhibitorLeadsIndexRouteImport } from './routes/app/exhibit
 import { Route as AppExhibitorLeadsBoardRouteImport } from './routes/app/exhibitor-leads/board'
 import { Route as AppExhibitorLeadsNewRouteImport } from './routes/app/exhibitor-leads/new'
 import { Route as AppExhibitorOrdersIndexRouteImport } from './routes/app/exhibitor-orders/index'
+import { Route as AppExhibitorsIndexRouteImport } from './routes/app/exhibitors/index'
+import { Route as AppExhibitorsCopyRouteImport } from './routes/app/exhibitors/copy'
 import { Route as AppExportsIndexRouteImport } from './routes/app/exports/index'
 import { Route as AppExportsNewRouteImport } from './routes/app/exports/new'
 import { Route as AppFieldOptionsIndexRouteImport } from './routes/app/field-options/index'
@@ -303,6 +305,16 @@ const AppExhibitorLeadsNewRoute = AppExhibitorLeadsNewRouteImport.update({
 const AppExhibitorOrdersIndexRoute = AppExhibitorOrdersIndexRouteImport.update({
   id: '/exhibitor-orders/',
   path: '/exhibitor-orders/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExhibitorsIndexRoute = AppExhibitorsIndexRouteImport.update({
+  id: '/exhibitors/',
+  path: '/exhibitors/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExhibitorsCopyRoute = AppExhibitorsCopyRouteImport.update({
+  id: '/exhibitors/copy',
+  path: '/exhibitors/copy',
   getParentRoute: () => AppRoute,
 } as any)
 const AppExportsIndexRoute = AppExportsIndexRouteImport.update({
@@ -761,6 +773,7 @@ export interface FileRoutesByFullPath {
   '/app/exhibitions/new': typeof AppExhibitionsNewRoute
   '/app/exhibitor-leads/board': typeof AppExhibitorLeadsBoardRoute
   '/app/exhibitor-leads/new': typeof AppExhibitorLeadsNewRoute
+  '/app/exhibitors/copy': typeof AppExhibitorsCopyRoute
   '/app/exports/new': typeof AppExportsNewRoute
   '/app/field-options/$optionId': typeof AppFieldOptionsOptionIdRoute
   '/app/field-options/new': typeof AppFieldOptionsNewRoute
@@ -797,6 +810,7 @@ export interface FileRoutesByFullPath {
   '/app/exhibitions/': typeof AppExhibitionsIndexRoute
   '/app/exhibitor-leads/': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders/': typeof AppExhibitorOrdersIndexRoute
+  '/app/exhibitors/': typeof AppExhibitorsIndexRoute
   '/app/exports/': typeof AppExportsIndexRoute
   '/app/field-options/': typeof AppFieldOptionsIndexRoute
   '/app/followups/': typeof AppFollowupsIndexRoute
@@ -875,6 +889,7 @@ export interface FileRoutesByTo {
   '/app/exhibitions/new': typeof AppExhibitionsNewRoute
   '/app/exhibitor-leads/board': typeof AppExhibitorLeadsBoardRoute
   '/app/exhibitor-leads/new': typeof AppExhibitorLeadsNewRoute
+  '/app/exhibitors/copy': typeof AppExhibitorsCopyRoute
   '/app/exports/new': typeof AppExportsNewRoute
   '/app/field-options/$optionId': typeof AppFieldOptionsOptionIdRoute
   '/app/field-options/new': typeof AppFieldOptionsNewRoute
@@ -911,6 +926,7 @@ export interface FileRoutesByTo {
   '/app/exhibitions': typeof AppExhibitionsIndexRoute
   '/app/exhibitor-leads': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders': typeof AppExhibitorOrdersIndexRoute
+  '/app/exhibitors': typeof AppExhibitorsIndexRoute
   '/app/exports': typeof AppExportsIndexRoute
   '/app/field-options': typeof AppFieldOptionsIndexRoute
   '/app/followups': typeof AppFollowupsIndexRoute
@@ -992,6 +1008,7 @@ export interface FileRoutesById {
   '/app/exhibitions/new': typeof AppExhibitionsNewRoute
   '/app/exhibitor-leads/board': typeof AppExhibitorLeadsBoardRoute
   '/app/exhibitor-leads/new': typeof AppExhibitorLeadsNewRoute
+  '/app/exhibitors/copy': typeof AppExhibitorsCopyRoute
   '/app/exports/new': typeof AppExportsNewRoute
   '/app/field-options/$optionId': typeof AppFieldOptionsOptionIdRoute
   '/app/field-options/new': typeof AppFieldOptionsNewRoute
@@ -1028,6 +1045,7 @@ export interface FileRoutesById {
   '/app/exhibitions/': typeof AppExhibitionsIndexRoute
   '/app/exhibitor-leads/': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders/': typeof AppExhibitorOrdersIndexRoute
+  '/app/exhibitors/': typeof AppExhibitorsIndexRoute
   '/app/exports/': typeof AppExportsIndexRoute
   '/app/field-options/': typeof AppFieldOptionsIndexRoute
   '/app/followups/': typeof AppFollowupsIndexRoute
@@ -1110,6 +1128,7 @@ export interface FileRouteTypes {
     | '/app/exhibitions/new'
     | '/app/exhibitor-leads/board'
     | '/app/exhibitor-leads/new'
+    | '/app/exhibitors/copy'
     | '/app/exports/new'
     | '/app/field-options/$optionId'
     | '/app/field-options/new'
@@ -1146,6 +1165,7 @@ export interface FileRouteTypes {
     | '/app/exhibitions/'
     | '/app/exhibitor-leads/'
     | '/app/exhibitor-orders/'
+    | '/app/exhibitors/'
     | '/app/exports/'
     | '/app/field-options/'
     | '/app/followups/'
@@ -1224,6 +1244,7 @@ export interface FileRouteTypes {
     | '/app/exhibitions/new'
     | '/app/exhibitor-leads/board'
     | '/app/exhibitor-leads/new'
+    | '/app/exhibitors/copy'
     | '/app/exports/new'
     | '/app/field-options/$optionId'
     | '/app/field-options/new'
@@ -1260,6 +1281,7 @@ export interface FileRouteTypes {
     | '/app/exhibitions'
     | '/app/exhibitor-leads'
     | '/app/exhibitor-orders'
+    | '/app/exhibitors'
     | '/app/exports'
     | '/app/field-options'
     | '/app/followups'
@@ -1340,6 +1362,7 @@ export interface FileRouteTypes {
     | '/app/exhibitions/new'
     | '/app/exhibitor-leads/board'
     | '/app/exhibitor-leads/new'
+    | '/app/exhibitors/copy'
     | '/app/exports/new'
     | '/app/field-options/$optionId'
     | '/app/field-options/new'
@@ -1376,6 +1399,7 @@ export interface FileRouteTypes {
     | '/app/exhibitions/'
     | '/app/exhibitor-leads/'
     | '/app/exhibitor-orders/'
+    | '/app/exhibitors/'
     | '/app/exports/'
     | '/app/field-options/'
     | '/app/followups/'
@@ -1689,6 +1713,20 @@ declare module '@tanstack/react-router' {
       path: '/exhibitor-orders'
       fullPath: '/app/exhibitor-orders/'
       preLoaderRoute: typeof AppExhibitorOrdersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/exhibitors/': {
+      id: '/app/exhibitors/'
+      path: '/exhibitors'
+      fullPath: '/app/exhibitors/'
+      preLoaderRoute: typeof AppExhibitorsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/exhibitors/copy': {
+      id: '/app/exhibitors/copy'
+      path: '/exhibitors/copy'
+      fullPath: '/app/exhibitors/copy'
+      preLoaderRoute: typeof AppExhibitorsCopyRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/exports/': {
@@ -2261,6 +2299,7 @@ interface AppRouteChildren {
   AppExhibitionsNewRoute: typeof AppExhibitionsNewRoute
   AppExhibitorLeadsBoardRoute: typeof AppExhibitorLeadsBoardRoute
   AppExhibitorLeadsNewRoute: typeof AppExhibitorLeadsNewRoute
+  AppExhibitorsCopyRoute: typeof AppExhibitorsCopyRoute
   AppExportsNewRoute: typeof AppExportsNewRoute
   AppFieldOptionsOptionIdRoute: typeof AppFieldOptionsOptionIdRoute
   AppFieldOptionsNewRoute: typeof AppFieldOptionsNewRoute
@@ -2288,6 +2327,7 @@ interface AppRouteChildren {
   AppExhibitionsIndexRoute: typeof AppExhibitionsIndexRoute
   AppExhibitorLeadsIndexRoute: typeof AppExhibitorLeadsIndexRoute
   AppExhibitorOrdersIndexRoute: typeof AppExhibitorOrdersIndexRoute
+  AppExhibitorsIndexRoute: typeof AppExhibitorsIndexRoute
   AppExportsIndexRoute: typeof AppExportsIndexRoute
   AppFieldOptionsIndexRoute: typeof AppFieldOptionsIndexRoute
   AppFollowupsIndexRoute: typeof AppFollowupsIndexRoute
@@ -2353,6 +2393,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExhibitionsNewRoute: AppExhibitionsNewRoute,
   AppExhibitorLeadsBoardRoute: AppExhibitorLeadsBoardRoute,
   AppExhibitorLeadsNewRoute: AppExhibitorLeadsNewRoute,
+  AppExhibitorsCopyRoute: AppExhibitorsCopyRoute,
   AppExportsNewRoute: AppExportsNewRoute,
   AppFieldOptionsOptionIdRoute: AppFieldOptionsOptionIdRoute,
   AppFieldOptionsNewRoute: AppFieldOptionsNewRoute,
@@ -2380,6 +2421,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExhibitionsIndexRoute: AppExhibitionsIndexRoute,
   AppExhibitorLeadsIndexRoute: AppExhibitorLeadsIndexRoute,
   AppExhibitorOrdersIndexRoute: AppExhibitorOrdersIndexRoute,
+  AppExhibitorsIndexRoute: AppExhibitorsIndexRoute,
   AppExportsIndexRoute: AppExportsIndexRoute,
   AppFieldOptionsIndexRoute: AppFieldOptionsIndexRoute,
   AppFollowupsIndexRoute: AppFollowupsIndexRoute,

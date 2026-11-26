@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import Scope
+from app.modules.exhibitions.models import Edition
 from app.modules.exhibitors.models import (
     Booth,
     ExhibitorAccount,
@@ -74,6 +75,17 @@ async def list_leads(
         .limit(p.page_size)
     )
     return (await session.execute(stmt)).all(), total
+
+
+async def leads_by_ids(
+    session: AsyncSession, scope: Scope, lead_ids: Sequence[uuid.UUID]
+) -> Sequence[ExhibitorLead]:
+    stmt = (
+        select(ExhibitorLead)
+        .where(scope_clause(scope), ExhibitorLead.id.in_(lead_ids))
+        .order_by(ExhibitorLead.company_name, ExhibitorLead.id)
+    )
+    return (await session.scalars(stmt)).all()
 
 
 async def edition_of(session: AsyncSession, lead_id: uuid.UUID) -> uuid.UUID | None:
@@ -224,6 +236,27 @@ async def get_account(
     if for_update:
         stmt = stmt.with_for_update()
     return await session.scalar(stmt)
+
+
+async def is_past_edition(session: AsyncSession, lead: ExhibitorLead) -> bool:
+    """The same account is an exhibitor in a later edition of the same exhibition. A closed or
+    archived edition with no later one stays visible, read-only."""
+    edition = await session.get(Edition, lead.edition_id)
+    assert edition is not None  # noqa: S101 - FK
+    if lead.exhibitor_account_id is None:
+        return False
+    later = (
+        select(ExhibitorLead.id)
+        .join(Edition, Edition.id == ExhibitorLead.edition_id)
+        .where(
+            ExhibitorLead.exhibitor_account_id == lead.exhibitor_account_id,
+            ExhibitorLead.stage == "EXHIBITOR",
+            Edition.exhibition_id == edition.exhibition_id,
+            Edition.start_date > edition.start_date,
+        )
+        .limit(1)
+    )
+    return await session.scalar(later) is not None
 
 
 async def account_exhibitors(

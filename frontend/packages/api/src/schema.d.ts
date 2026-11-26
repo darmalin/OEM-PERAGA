@@ -1118,6 +1118,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exhibitor-leads/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy Leads */
+        post: operations["copy_leads_api_v1_exhibitor_leads_copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exhibitor-leads/{lead_id}": {
         parameters: {
             query?: never;
@@ -4123,7 +4140,7 @@ export interface components {
             lead: components["schemas"]["ExhibitorLeadOut"];
             /** Contract Number */
             contract_number: string;
-            invitation: components["schemas"]["InvitationOut"] | null;
+            invitation: components["schemas"]["InvitationOut"];
         };
         /** CopyFormsIn */
         CopyFormsIn: {
@@ -5951,6 +5968,45 @@ export interface components {
             /** Value */
             value?: unknown;
         };
+        /**
+         * LeadCopyIn
+         * @description Leads of another edition to copy into `edition_id` as new leads.
+         */
+        LeadCopyIn: {
+            /**
+             * Source Edition Id
+             * Format: uuid
+             */
+            source_edition_id: string;
+            /**
+             * Edition Id
+             * Format: uuid
+             */
+            edition_id: string;
+            /** Lead Ids */
+            lead_ids: string[];
+        };
+        /** LeadCopyOut */
+        LeadCopyOut: {
+            /** Copied */
+            copied: number;
+            /** Skipped */
+            skipped: components["schemas"]["LeadCopySkippedOut"][];
+        };
+        /** LeadCopySkippedOut */
+        LeadCopySkippedOut: {
+            /**
+             * Lead Id
+             * Format: uuid
+             */
+            lead_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Email */
+            email: string;
+            /** Reason */
+            reason: string;
+        };
         /** LeadCreateIn */
         LeadCreateIn: {
             /** Lead Date */
@@ -7314,6 +7370,11 @@ export interface components {
             /** Contract Status */
             contract_status: string | null;
             payment_state?: components["schemas"]["PaymentState"] | null;
+            /**
+             * Order Forms Hidden
+             * @default false
+             */
+            order_forms_hidden: boolean;
         };
         /** PortalLoginIn */
         PortalLoginIn: {
@@ -11798,6 +11859,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExhibitorLeadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_leads_api_v1_exhibitor_leads_copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadCopyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadCopyOut"];
                 };
             };
             /** @description Validation Error */

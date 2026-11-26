@@ -11,6 +11,9 @@ export type SalesStage = ExhibitorLead["stage"];
 /** Board and filter order; LOST last. */
 export const STAGES = ["LEAD", "OPPORTUNITY", "EXHIBITOR", "LOST"] as const;
 
+/** Exhibitor Leads shows these; a converted lead (EXHIBITOR) is under the Exhibitors menu. */
+export const LEAD_STAGES = ["LEAD", "OPPORTUNITY", "LOST"] as const;
+
 /** Moves a person can make from each stage (exhibitors/rules.py STAGE_TRANSITIONS). EXHIBITOR is reached by Convert only. */
 export const STAGE_MOVES: Record<string, ("LEAD" | "OPPORTUNITY" | "LOST")[]> = {
   LEAD: ["OPPORTUNITY", "LOST"],

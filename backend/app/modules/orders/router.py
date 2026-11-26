@@ -232,7 +232,7 @@ ORDER = "/orders/{order_id}"
 
 
 async def _lead(session: AsyncSession, ctx: PortalContext, lead_id: uuid.UUID) -> ExhibitorLead:
-    return await exhibitors_portal.own_exhibitor(session, ctx, lead_id)
+    return await exhibitors_portal.own_ordering_exhibitor(session, ctx, lead_id)
 
 
 @portal_router.get("/order-forms", response_model=PortalOrderFormsOut)

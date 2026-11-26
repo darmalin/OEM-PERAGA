@@ -189,6 +189,7 @@ async def me(session: AsyncSession, account_id: uuid.UUID, csrf_token: str) -> P
                     if contract
                     else None
                 ),
+                order_forms_hidden=await repo.is_past_edition(session, lead),
             )
         )
     whatsapp = "".join(c for c in get_settings().portal_whatsapp if c.isdigit())
@@ -208,4 +209,15 @@ async def own_exhibitor(
     lead = await repo.portal_lead(session, ctx.account_id, lead_id)
     if lead is None:
         raise NotFound("Exhibitor not found.")
+    return lead
+
+
+async def own_ordering_exhibitor(
+    session: AsyncSession, ctx: PortalContext, lead_id: uuid.UUID
+) -> ExhibitorLead:
+    """As own_exhibitor, for order forms and orders: a past edition's are hidden from the
+    portal (owner request 2026-11-26). They stay in the database and staff still see them."""
+    lead = await own_exhibitor(session, ctx, lead_id)
+    if await repo.is_past_edition(session, lead):
+        raise NotFound("The order forms of this exhibition are closed.", code="ORDER_FORMS_HIDDEN")
     return lead

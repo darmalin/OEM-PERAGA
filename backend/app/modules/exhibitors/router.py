@@ -33,6 +33,8 @@ from app.modules.exhibitors.schemas import (
     InvitationInfoOut,
     InvitationOut,
     InvitationTokenIn,
+    LeadCopyIn,
+    LeadCopyOut,
     LeadOwnerParams,
     LeadOwnersOut,
     PaymentCreateIn,
@@ -93,6 +95,15 @@ async def create_lead(
     ctx: AuthContext = Depends(require("exhibitor_lead.create")),
 ) -> ExhibitorLeadOut:
     return await service.create_lead(session, ctx, data)
+
+
+@router.post("/exhibitor-leads/copy", response_model=LeadCopyOut)
+async def copy_leads(
+    data: LeadCopyIn,
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.create")),
+) -> LeadCopyOut:
+    return await service.copy_leads(session, ctx, data)
 
 
 @router.get("/exhibitor-leads/{lead_id}", response_model=ExhibitorLeadOut)

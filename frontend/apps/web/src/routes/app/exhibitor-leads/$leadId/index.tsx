@@ -36,6 +36,7 @@ export const Route = createFileRoute("/app/exhibitor-leads/$leadId/")({
 });
 
 const BACK = { to: "/app/exhibitor-leads", label: "Exhibitor Leads" };
+const EXHIBITORS = { to: "/app/exhibitors", label: "Exhibitors" };
 
 function ExhibitorLeadDetail() {
   const { leadId } = Route.useParams();
@@ -60,7 +61,7 @@ function ExhibitorLeadDetail() {
   return (
     <Page>
       <PageHead
-        back={BACK}
+        back={exhibitor ? EXHIBITORS : BACK}
         title={l.company_name}
         meta={`${l.contact_name} · ${edition?.code ?? ""} · created ${relative(l.created_at)}`}
         indicators={<Indicator value={l.stage} group="sales_stage" />}

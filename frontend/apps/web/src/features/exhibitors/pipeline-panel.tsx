@@ -30,9 +30,15 @@ export function ExhibitorPipelinePanel({ editionId }: { editionId: string }) {
         <div className="flex flex-col gap-6 p-5">
           <div className="grid grid-cols-2 gap-5 md:grid-cols-5">
             {q.data.stages.map((s) => (
-              <Link key={s.stage} to="/app/exhibitor-leads" search={{ stage: s.stage, page: 1, page_size: 20 }} className="rounded-[8px] hover:bg-subtle">
-                <Metric label={label("sales_stage", s.stage)} value={s.count} />
-              </Link>
+              s.stage === "EXHIBITOR" ? (
+                <Link key={s.stage} to="/app/exhibitors" search={{ page: 1, page_size: 20 }} className="rounded-[8px] hover:bg-subtle">
+                  <Metric label={label("sales_stage", s.stage)} value={s.count} />
+                </Link>
+              ) : (
+                <Link key={s.stage} to="/app/exhibitor-leads" search={{ stage: s.stage, page: 1, page_size: 20 }} className="rounded-[8px] hover:bg-subtle">
+                  <Metric label={label("sales_stage", s.stage)} value={s.count} />
+                </Link>
+              )
             ))}
             <Metric label="Booths held" value={`${q.data.booths_held} / ${q.data.booths_for_sale}`} hint={`${q.data.draft_contracts} ${q.data.draft_contracts === 1 ? "contract" : "contracts"} waiting for signature`} />
           </div>

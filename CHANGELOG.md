@@ -5,6 +5,20 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Exhibitors menu and returning exhibitors (2026-11-26).
+
+- **Exhibitors menu group**: converted leads move from Exhibitor Leads (list and board now show
+  Lead, Opportunity, and Lost) to the new **Exhibitors** page, with Orders and Order Forms. The
+  old group is now **Sales**: Exhibitor Leads, Booths, Quotation Settings.
+- **Copy Exhibitors**: pick another edition and copy its companies into the chosen edition as new
+  leads (`POST /exhibitor-leads/copy`). Only the company and contact go across; an email already in
+  the edition is skipped. The lead owner stays when they can still own leads there.
+- **Convert always gives a link**: an email that already has a portal account from another edition
+  now gets a password reset link instead of none.
+- **Past order forms hidden in the portal**: once an exhibitor is in a later edition of the same
+  exhibition, the older edition's Order Forms are hidden there (menu, home card, and API). The
+  orders stay in the database and staff still see them.
+
 Customer feedback, group C (2026-11-18).
 
 - **WhatsApp button** on every portal page (bottom left): one number for every show, set on the

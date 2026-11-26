@@ -59,6 +59,9 @@ from app.modules.exhibitors.schemas import (
     ExhibitorLeadOut,
     ExhibitorLeadUpdateIn,
     InvitationOut,
+    LeadCopyIn,
+    LeadCopyOut,
+    LeadCopySkippedOut,
     LeadOwnerOut,
     LeadOwnersOut,
     PaymentCreateIn,
@@ -96,6 +99,11 @@ _TEXT_FIELDS = (
     "company_name", "contact_name", "product_categories", "booth_preference", "notes",
 )  # fmt: skip
 _REQUIRED = ("company_name", "contact_name", "email")
+# What a copy to another edition carries: the company and the contact, not the sale.
+_COPY_FIELDS = (
+    "company_name", "contact_name", "email", "email_normalized", "phone", "phone_normalized",
+    "product_categories", "booth_preference", "budget_estimate", "notes",
+)  # fmt: skip
 
 
 class BoothTaken(Conflict):
@@ -284,6 +292,63 @@ async def create_lead(
         edition_id=lead.edition_id,
     )
     return await _out(session, lead)
+
+
+async def copy_leads(session: AsyncSession, ctx: AuthContext, data: LeadCopyIn) -> LeadCopyOut:
+    """Copy leads of another edition into this one as new leads in stage LEAD, e.g. last year's
+    exhibitors (owner request 2026-11-26). Only the company and contact go across: the booth,
+    quotations, contract, payments, and orders stay with the old edition. The lead owner stays
+    when they can still own leads here. An email already in this edition is skipped."""
+    target = ctx.scope_for(data.edition_id)
+    source = ctx.scope_for(data.source_edition_id, "exhibitor_lead.read")
+    await exhibitions_service.ensure_writable(session, data.edition_id)
+    leads = await repo.leads_by_ids(session, source, data.lead_ids)
+    if len(leads) != len(set(data.lead_ids)):
+        raise NotFound("Exhibitor lead not found.")
+    eligible = {
+        u.id
+        for u, _ in await identity_service.eligible_users(
+            session, data.edition_id, OWNER_PERMISSION
+        )
+    }
+    actor = current_actor_id()
+    copied, skipped, taken = 0, [], set()
+    for old in leads:
+        if old.email_normalized in taken or await repo.email_taken(
+            session, data.edition_id, old.email_normalized, None
+        ):
+            skipped.append(
+                LeadCopySkippedOut(
+                    lead_id=old.id,
+                    company_name=old.company_name,
+                    email=old.email,
+                    reason="Email already used in this edition.",
+                )
+            )
+            continue
+        taken.add(old.email_normalized)
+        owner = old.lead_owner_id if old.lead_owner_id in eligible else None
+        if not target.full_access:
+            owner = ctx.user.id  # as in create_lead: the copier must see what they made
+        lead = ExhibitorLead(
+            edition_id=data.edition_id,
+            stage=SalesStage.LEAD,
+            lead_owner_id=owner,
+            created_by=actor,
+            updated_by=actor,
+            **{field: getattr(old, field) for field in _COPY_FIELDS},
+        )
+        await _flush(session, lead)
+        await audit.record(
+            session,
+            entity_type=ENTITY,
+            entity_id=lead.id,
+            action="copy",
+            after=audit.snapshot(lead, AUDIT_FIELDS) | {"copied_from": str(old.id)},
+            edition_id=lead.edition_id,
+        )
+        copied += 1
+    return LeadCopyOut(copied=copied, skipped=skipped)
 
 
 async def list_leads(
@@ -687,13 +752,13 @@ def _issue_invitation(account: ExhibitorAccount) -> InvitationOut:
 
 async def _account_for(
     session: AsyncSession, lead: ExhibitorLead
-) -> tuple[ExhibitorAccount, InvitationOut | None]:
-    """The lead's portal account by email: reused across editions, created on first convert."""
+) -> tuple[ExhibitorAccount, InvitationOut]:
+    """The lead's portal account by email: reused across editions, created on first convert.
+    Always with a new link: an account that already has a password gets a password reset link,
+    so a returning exhibitor who forgot it can get back in (owner request 2026-11-26)."""
     account = await repo.account_by_email(session, lead.email_normalized, for_update=True)
     if account is not None and not account.is_active:
         raise Conflict("The portal account of this email is deactivated.", code="ACCOUNT_INACTIVE")
-    if account is not None and account.password_hash is not None:
-        return account, None
     created = account is None
     if account is None:
         actor = current_actor_id()
@@ -716,7 +781,11 @@ async def _account_for(
         session,
         entity_type=ACCOUNT_ENTITY,
         entity_id=account.id,
-        action="create" if created else "invite",
+        action="create"
+        if created
+        else "invite"
+        if invitation.purpose == "INVITATION"
+        else "password_link",
         after=audit.snapshot(account, ACCOUNT_AUDIT_FIELDS)
         | {"invite_expires_at": invitation.expires_at},
     )
