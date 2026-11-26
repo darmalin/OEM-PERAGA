@@ -89,9 +89,11 @@ async def load_principal(
         return None, []
     perms: dict[uuid.UUID, set[str]] = defaultdict(set)
     assignments: dict[uuid.UUID, UserRoleAssignment] = {}
-    for assignment, _role_code, perm_code in await repo.grant_rows(session, user_id):
+    role_codes: dict[uuid.UUID, str] = {}
+    for assignment, role_code, perm_code in await repo.grant_rows(session, user_id):
         perms[assignment.id].add(perm_code)
         assignments[assignment.id] = assignment
+        role_codes[assignment.id] = role_code
     grants = [
         Grant(
             permissions=frozenset(perms[a.id]),
@@ -99,6 +101,7 @@ async def load_principal(
             edition_id=a.edition_id,
             team_id=a.team_id,
             gate_id=a.gate_id,
+            role_code=role_codes[a.id],
         )
         for a in assignments.values()
     ]
@@ -911,3 +914,21 @@ async def create_superuser(
     session.add(UserRoleAssignment(user_id=user.id, role_id=role.id, scope_type=ScopeType.EDITION))
     await session.flush()
     return user
+
+
+async def active_user_ids_by_email(
+    session: AsyncSession, emails: list[str]
+) -> set[uuid.UUID]:
+    normalized = {normalize_email(email) for email in emails}
+    if not normalized:
+        return set()
+    matches = await repo.active_user_ids_by_email(session, normalized)
+    if normalized - matches.keys():
+        raise ValidationFailed(
+            fields={"member_emails": "Every member must have an active EMS account."}
+        )
+    return set(matches.values())
+
+
+async def user_emails(session: AsyncSession, user_ids: set[uuid.UUID]) -> list[str]:
+    return await repo.user_emails(session, user_ids) if user_ids else []

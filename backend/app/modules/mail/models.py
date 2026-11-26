@@ -45,6 +45,7 @@ class EmailAccount(UUIDPk, Timestamps, Versioned, Base):
     password_enc: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    marketing_only: Mapped[bool] = mapped_column(Boolean, server_default="false", default=False)
     last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_test_ok: Mapped[bool | None] = mapped_column(Boolean)
     last_test_detail: Mapped[str | None] = mapped_column(String(500))
@@ -65,7 +66,7 @@ class EmailJob(UUIDPk, Timestamps, Base):
         ),
         CheckConstraint(
             "kind IN ('QR_CONFIRMATION', 'PASSWORD_RESET', 'FOLLOWUP_REMINDER', 'TEST',"
-            " 'ORDER_RECEIVED', 'ORDER_ALERT')",
+            " 'ORDER_RECEIVED', 'ORDER_ALERT', 'MARKETING_CAMPAIGN')",
             name="kind_valid",
         ),
     )

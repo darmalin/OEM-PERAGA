@@ -50,6 +50,7 @@ const LABELS: Record<string, Record<string, string>> = {
     QR_CONFIRMATION: "QR Confirmation",
     PASSWORD_RESET: "Password Reset",
     FOLLOWUP_REMINDER: "Follow-up Reminder",
+    MARKETING_CAMPAIGN: "Marketing Campaign",
     TEST: "Test",
   },
   smtp_security: {

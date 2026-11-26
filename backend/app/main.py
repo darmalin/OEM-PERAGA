@@ -8,6 +8,7 @@ from app.core.middleware import install_middleware
 from app.modules.audit import router as audit
 from app.modules.campaigns import router as campaigns
 from app.modules.checkin import router as checkin
+from app.modules.email_marketing import router as email_marketing
 from app.modules.exhibitions import router as exhibitions
 from app.modules.exhibitors import router as exhibitors
 from app.modules.identity import router as identity
@@ -44,6 +45,8 @@ def build_api_router() -> APIRouter:
     router.include_router(mail.router)
     router.include_router(campaigns.router)
     router.include_router(campaigns.public_router)
+    router.include_router(email_marketing.router)
+    router.include_router(email_marketing.public_router)
     router.include_router(checkin.router)
     router.include_router(checkin.device_router)
     router.include_router(reporting.router)

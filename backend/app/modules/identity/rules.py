@@ -41,6 +41,9 @@ PERMISSIONS: dict[str, str] = {
     "audit_log.read": "Read the audit log",
     "email_account.manage": "Manage email sending accounts",
     "email_log.read": "View the email log",
+    "email_marketing.access": "Access Email Marketing",
+    "email_marketing.workspace.read": "View assigned email marketing workspaces",
+    "email_marketing.workspace.manage": "Create and manage email marketing workspaces",
     "campaign.view": "View campaign links and the campaign dashboard",
     "exhibitor_lead.read": "View exhibitor leads",
     "exhibitor_lead.create": "Create exhibitor leads",
@@ -82,7 +85,8 @@ BASELINE_ROLES: dict[str, tuple[str, list[str]]] = {
         [
             p
             for p in PERMISSIONS
-            if p not in ("exhibition.manage", "role.manage", "email_account.manage")
+            if not p.startswith("email_marketing.")
+            and p not in ("exhibition.manage", "role.manage", "email_account.manage")
         ],
     ),
     "TELEMARKETING_MANAGER": ("Telemarketing Manager", _TM_MANAGER),

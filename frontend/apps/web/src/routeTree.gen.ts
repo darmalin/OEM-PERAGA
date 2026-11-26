@@ -18,6 +18,8 @@ import { Route as SystemRouteImport } from './routes/system'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as AppCampaignDashboardRouteImport } from './routes/app/campaign-dashboard'
 import { Route as AppDashboardRouteImport } from './routes/app/dashboard'
+import { Route as AppEmailMarketingRouteImport } from './routes/app/email-marketing'
+import { Route as AppEmailMarketingSettingsRouteImport } from './routes/app/email-marketing-settings'
 import { Route as AppMyCallsRouteImport } from './routes/app/my-calls'
 import { Route as AppReconciliationRouteImport } from './routes/app/reconciliation'
 import { Route as AppReportsRouteImport } from './routes/app/reports'
@@ -38,6 +40,12 @@ import { Route as AppDevicesNewRouteImport } from './routes/app/devices/new'
 import { Route as AppEditionsIndexRouteImport } from './routes/app/editions/index'
 import { Route as AppEditionsEditionIdRouteImport } from './routes/app/editions/$editionId'
 import { Route as AppEditionsNewRouteImport } from './routes/app/editions/new'
+import { Route as AppEmailMarketingIndexRouteImport } from './routes/app/email-marketing/index'
+import { Route as AppEmailMarketingCampaignsRouteImport } from './routes/app/email-marketing/campaigns'
+import { Route as AppEmailMarketingLeadsRouteImport } from './routes/app/email-marketing/leads'
+import { Route as AppEmailMarketingReportingRouteImport } from './routes/app/email-marketing/reporting'
+import { Route as AppEmailMarketingSetupRouteImport } from './routes/app/email-marketing/setup'
+import { Route as AppEmailMarketingTemplatesRouteImport } from './routes/app/email-marketing/templates'
 import { Route as AppExhibitionsIndexRouteImport } from './routes/app/exhibitions/index'
 import { Route as AppExhibitionsExhibitionIdRouteImport } from './routes/app/exhibitions/$exhibitionId'
 import { Route as AppExhibitionsNewRouteImport } from './routes/app/exhibitions/new'
@@ -171,6 +179,17 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEmailMarketingRoute = AppEmailMarketingRouteImport.update({
+  id: '/email-marketing',
+  path: '/email-marketing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEmailMarketingSettingsRoute =
+  AppEmailMarketingSettingsRouteImport.update({
+    id: '/email-marketing-settings',
+    path: '/email-marketing-settings',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppMyCallsRoute = AppMyCallsRouteImport.update({
   id: '/my-calls',
   path: '/my-calls',
@@ -271,6 +290,39 @@ const AppEditionsNewRoute = AppEditionsNewRouteImport.update({
   path: '/editions/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEmailMarketingIndexRoute = AppEmailMarketingIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppEmailMarketingRoute,
+} as any)
+const AppEmailMarketingCampaignsRoute =
+  AppEmailMarketingCampaignsRouteImport.update({
+    id: '/campaigns',
+    path: '/campaigns',
+    getParentRoute: () => AppEmailMarketingRoute,
+  } as any)
+const AppEmailMarketingLeadsRoute = AppEmailMarketingLeadsRouteImport.update({
+  id: '/leads',
+  path: '/leads',
+  getParentRoute: () => AppEmailMarketingRoute,
+} as any)
+const AppEmailMarketingReportingRoute =
+  AppEmailMarketingReportingRouteImport.update({
+    id: '/reporting',
+    path: '/reporting',
+    getParentRoute: () => AppEmailMarketingRoute,
+  } as any)
+const AppEmailMarketingSetupRoute = AppEmailMarketingSetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => AppEmailMarketingRoute,
+} as any)
+const AppEmailMarketingTemplatesRoute =
+  AppEmailMarketingTemplatesRouteImport.update({
+    id: '/templates',
+    path: '/templates',
+    getParentRoute: () => AppEmailMarketingRoute,
+  } as any)
 const AppExhibitionsIndexRoute = AppExhibitionsIndexRouteImport.update({
   id: '/exhibitions/',
   path: '/exhibitions/',
@@ -753,6 +805,8 @@ export interface FileRoutesByFullPath {
   '/system': typeof SystemRouteWithChildren
   '/app/campaign-dashboard': typeof AppCampaignDashboardRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/email-marketing': typeof AppEmailMarketingRouteWithChildren
+  '/app/email-marketing-settings': typeof AppEmailMarketingSettingsRoute
   '/app/my-calls': typeof AppMyCallsRoute
   '/app/reconciliation': typeof AppReconciliationRoute
   '/app/reports': typeof AppReportsRoute
@@ -769,6 +823,11 @@ export interface FileRoutesByFullPath {
   '/app/devices/new': typeof AppDevicesNewRoute
   '/app/editions/$editionId': typeof AppEditionsEditionIdRoute
   '/app/editions/new': typeof AppEditionsNewRoute
+  '/app/email-marketing/campaigns': typeof AppEmailMarketingCampaignsRoute
+  '/app/email-marketing/leads': typeof AppEmailMarketingLeadsRoute
+  '/app/email-marketing/reporting': typeof AppEmailMarketingReportingRoute
+  '/app/email-marketing/setup': typeof AppEmailMarketingSetupRoute
+  '/app/email-marketing/templates': typeof AppEmailMarketingTemplatesRoute
   '/app/exhibitions/$exhibitionId': typeof AppExhibitionsExhibitionIdRoute
   '/app/exhibitions/new': typeof AppExhibitionsNewRoute
   '/app/exhibitor-leads/board': typeof AppExhibitorLeadsBoardRoute
@@ -807,6 +866,7 @@ export interface FileRoutesByFullPath {
   '/app/custom-fields/': typeof AppCustomFieldsIndexRoute
   '/app/devices/': typeof AppDevicesIndexRoute
   '/app/editions/': typeof AppEditionsIndexRoute
+  '/app/email-marketing/': typeof AppEmailMarketingIndexRoute
   '/app/exhibitions/': typeof AppExhibitionsIndexRoute
   '/app/exhibitor-leads/': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders/': typeof AppExhibitorOrdersIndexRoute
@@ -869,6 +929,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/app/campaign-dashboard': typeof AppCampaignDashboardRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/email-marketing-settings': typeof AppEmailMarketingSettingsRoute
   '/app/my-calls': typeof AppMyCallsRoute
   '/app/reconciliation': typeof AppReconciliationRoute
   '/app/reports': typeof AppReportsRoute
@@ -885,6 +946,11 @@ export interface FileRoutesByTo {
   '/app/devices/new': typeof AppDevicesNewRoute
   '/app/editions/$editionId': typeof AppEditionsEditionIdRoute
   '/app/editions/new': typeof AppEditionsNewRoute
+  '/app/email-marketing/campaigns': typeof AppEmailMarketingCampaignsRoute
+  '/app/email-marketing/leads': typeof AppEmailMarketingLeadsRoute
+  '/app/email-marketing/reporting': typeof AppEmailMarketingReportingRoute
+  '/app/email-marketing/setup': typeof AppEmailMarketingSetupRoute
+  '/app/email-marketing/templates': typeof AppEmailMarketingTemplatesRoute
   '/app/exhibitions/$exhibitionId': typeof AppExhibitionsExhibitionIdRoute
   '/app/exhibitions/new': typeof AppExhibitionsNewRoute
   '/app/exhibitor-leads/board': typeof AppExhibitorLeadsBoardRoute
@@ -923,6 +989,7 @@ export interface FileRoutesByTo {
   '/app/custom-fields': typeof AppCustomFieldsIndexRoute
   '/app/devices': typeof AppDevicesIndexRoute
   '/app/editions': typeof AppEditionsIndexRoute
+  '/app/email-marketing': typeof AppEmailMarketingIndexRoute
   '/app/exhibitions': typeof AppExhibitionsIndexRoute
   '/app/exhibitor-leads': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders': typeof AppExhibitorOrdersIndexRoute
@@ -988,6 +1055,8 @@ export interface FileRoutesById {
   '/system': typeof SystemRouteWithChildren
   '/app/campaign-dashboard': typeof AppCampaignDashboardRoute
   '/app/dashboard': typeof AppDashboardRoute
+  '/app/email-marketing': typeof AppEmailMarketingRouteWithChildren
+  '/app/email-marketing-settings': typeof AppEmailMarketingSettingsRoute
   '/app/my-calls': typeof AppMyCallsRoute
   '/app/reconciliation': typeof AppReconciliationRoute
   '/app/reports': typeof AppReportsRoute
@@ -1004,6 +1073,11 @@ export interface FileRoutesById {
   '/app/devices/new': typeof AppDevicesNewRoute
   '/app/editions/$editionId': typeof AppEditionsEditionIdRoute
   '/app/editions/new': typeof AppEditionsNewRoute
+  '/app/email-marketing/campaigns': typeof AppEmailMarketingCampaignsRoute
+  '/app/email-marketing/leads': typeof AppEmailMarketingLeadsRoute
+  '/app/email-marketing/reporting': typeof AppEmailMarketingReportingRoute
+  '/app/email-marketing/setup': typeof AppEmailMarketingSetupRoute
+  '/app/email-marketing/templates': typeof AppEmailMarketingTemplatesRoute
   '/app/exhibitions/$exhibitionId': typeof AppExhibitionsExhibitionIdRoute
   '/app/exhibitions/new': typeof AppExhibitionsNewRoute
   '/app/exhibitor-leads/board': typeof AppExhibitorLeadsBoardRoute
@@ -1042,6 +1116,7 @@ export interface FileRoutesById {
   '/app/custom-fields/': typeof AppCustomFieldsIndexRoute
   '/app/devices/': typeof AppDevicesIndexRoute
   '/app/editions/': typeof AppEditionsIndexRoute
+  '/app/email-marketing/': typeof AppEmailMarketingIndexRoute
   '/app/exhibitions/': typeof AppExhibitionsIndexRoute
   '/app/exhibitor-leads/': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders/': typeof AppExhibitorOrdersIndexRoute
@@ -1108,6 +1183,8 @@ export interface FileRouteTypes {
     | '/system'
     | '/app/campaign-dashboard'
     | '/app/dashboard'
+    | '/app/email-marketing'
+    | '/app/email-marketing-settings'
     | '/app/my-calls'
     | '/app/reconciliation'
     | '/app/reports'
@@ -1124,6 +1201,11 @@ export interface FileRouteTypes {
     | '/app/devices/new'
     | '/app/editions/$editionId'
     | '/app/editions/new'
+    | '/app/email-marketing/campaigns'
+    | '/app/email-marketing/leads'
+    | '/app/email-marketing/reporting'
+    | '/app/email-marketing/setup'
+    | '/app/email-marketing/templates'
     | '/app/exhibitions/$exhibitionId'
     | '/app/exhibitions/new'
     | '/app/exhibitor-leads/board'
@@ -1162,6 +1244,7 @@ export interface FileRouteTypes {
     | '/app/custom-fields/'
     | '/app/devices/'
     | '/app/editions/'
+    | '/app/email-marketing/'
     | '/app/exhibitions/'
     | '/app/exhibitor-leads/'
     | '/app/exhibitor-orders/'
@@ -1224,6 +1307,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/app/campaign-dashboard'
     | '/app/dashboard'
+    | '/app/email-marketing-settings'
     | '/app/my-calls'
     | '/app/reconciliation'
     | '/app/reports'
@@ -1240,6 +1324,11 @@ export interface FileRouteTypes {
     | '/app/devices/new'
     | '/app/editions/$editionId'
     | '/app/editions/new'
+    | '/app/email-marketing/campaigns'
+    | '/app/email-marketing/leads'
+    | '/app/email-marketing/reporting'
+    | '/app/email-marketing/setup'
+    | '/app/email-marketing/templates'
     | '/app/exhibitions/$exhibitionId'
     | '/app/exhibitions/new'
     | '/app/exhibitor-leads/board'
@@ -1278,6 +1367,7 @@ export interface FileRouteTypes {
     | '/app/custom-fields'
     | '/app/devices'
     | '/app/editions'
+    | '/app/email-marketing'
     | '/app/exhibitions'
     | '/app/exhibitor-leads'
     | '/app/exhibitor-orders'
@@ -1342,6 +1432,8 @@ export interface FileRouteTypes {
     | '/system'
     | '/app/campaign-dashboard'
     | '/app/dashboard'
+    | '/app/email-marketing'
+    | '/app/email-marketing-settings'
     | '/app/my-calls'
     | '/app/reconciliation'
     | '/app/reports'
@@ -1358,6 +1450,11 @@ export interface FileRouteTypes {
     | '/app/devices/new'
     | '/app/editions/$editionId'
     | '/app/editions/new'
+    | '/app/email-marketing/campaigns'
+    | '/app/email-marketing/leads'
+    | '/app/email-marketing/reporting'
+    | '/app/email-marketing/setup'
+    | '/app/email-marketing/templates'
     | '/app/exhibitions/$exhibitionId'
     | '/app/exhibitions/new'
     | '/app/exhibitor-leads/board'
@@ -1396,6 +1493,7 @@ export interface FileRouteTypes {
     | '/app/custom-fields/'
     | '/app/devices/'
     | '/app/editions/'
+    | '/app/email-marketing/'
     | '/app/exhibitions/'
     | '/app/exhibitor-leads/'
     | '/app/exhibitor-orders/'
@@ -1524,6 +1622,20 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/app/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/email-marketing': {
+      id: '/app/email-marketing'
+      path: '/email-marketing'
+      fullPath: '/app/email-marketing'
+      preLoaderRoute: typeof AppEmailMarketingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/email-marketing-settings': {
+      id: '/app/email-marketing-settings'
+      path: '/email-marketing-settings'
+      fullPath: '/app/email-marketing-settings'
+      preLoaderRoute: typeof AppEmailMarketingSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/my-calls': {
@@ -1665,6 +1777,48 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/editions/new'
       preLoaderRoute: typeof AppEditionsNewRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/email-marketing/': {
+      id: '/app/email-marketing/'
+      path: '/'
+      fullPath: '/app/email-marketing/'
+      preLoaderRoute: typeof AppEmailMarketingIndexRouteImport
+      parentRoute: typeof AppEmailMarketingRoute
+    }
+    '/app/email-marketing/campaigns': {
+      id: '/app/email-marketing/campaigns'
+      path: '/campaigns'
+      fullPath: '/app/email-marketing/campaigns'
+      preLoaderRoute: typeof AppEmailMarketingCampaignsRouteImport
+      parentRoute: typeof AppEmailMarketingRoute
+    }
+    '/app/email-marketing/leads': {
+      id: '/app/email-marketing/leads'
+      path: '/leads'
+      fullPath: '/app/email-marketing/leads'
+      preLoaderRoute: typeof AppEmailMarketingLeadsRouteImport
+      parentRoute: typeof AppEmailMarketingRoute
+    }
+    '/app/email-marketing/reporting': {
+      id: '/app/email-marketing/reporting'
+      path: '/reporting'
+      fullPath: '/app/email-marketing/reporting'
+      preLoaderRoute: typeof AppEmailMarketingReportingRouteImport
+      parentRoute: typeof AppEmailMarketingRoute
+    }
+    '/app/email-marketing/setup': {
+      id: '/app/email-marketing/setup'
+      path: '/setup'
+      fullPath: '/app/email-marketing/setup'
+      preLoaderRoute: typeof AppEmailMarketingSetupRouteImport
+      parentRoute: typeof AppEmailMarketingRoute
+    }
+    '/app/email-marketing/templates': {
+      id: '/app/email-marketing/templates'
+      path: '/templates'
+      fullPath: '/app/email-marketing/templates'
+      preLoaderRoute: typeof AppEmailMarketingTemplatesRouteImport
+      parentRoute: typeof AppEmailMarketingRoute
     }
     '/app/exhibitions/': {
       id: '/app/exhibitions/'
@@ -2278,9 +2432,32 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppEmailMarketingRouteChildren {
+  AppEmailMarketingCampaignsRoute: typeof AppEmailMarketingCampaignsRoute
+  AppEmailMarketingLeadsRoute: typeof AppEmailMarketingLeadsRoute
+  AppEmailMarketingReportingRoute: typeof AppEmailMarketingReportingRoute
+  AppEmailMarketingSetupRoute: typeof AppEmailMarketingSetupRoute
+  AppEmailMarketingTemplatesRoute: typeof AppEmailMarketingTemplatesRoute
+  AppEmailMarketingIndexRoute: typeof AppEmailMarketingIndexRoute
+}
+
+const AppEmailMarketingRouteChildren: AppEmailMarketingRouteChildren = {
+  AppEmailMarketingCampaignsRoute: AppEmailMarketingCampaignsRoute,
+  AppEmailMarketingLeadsRoute: AppEmailMarketingLeadsRoute,
+  AppEmailMarketingReportingRoute: AppEmailMarketingReportingRoute,
+  AppEmailMarketingSetupRoute: AppEmailMarketingSetupRoute,
+  AppEmailMarketingTemplatesRoute: AppEmailMarketingTemplatesRoute,
+  AppEmailMarketingIndexRoute: AppEmailMarketingIndexRoute,
+}
+
+const AppEmailMarketingRouteWithChildren =
+  AppEmailMarketingRoute._addFileChildren(AppEmailMarketingRouteChildren)
+
 interface AppRouteChildren {
   AppCampaignDashboardRoute: typeof AppCampaignDashboardRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppEmailMarketingRoute: typeof AppEmailMarketingRouteWithChildren
+  AppEmailMarketingSettingsRoute: typeof AppEmailMarketingSettingsRoute
   AppMyCallsRoute: typeof AppMyCallsRoute
   AppReconciliationRoute: typeof AppReconciliationRoute
   AppReportsRoute: typeof AppReportsRoute
@@ -2375,6 +2552,8 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppCampaignDashboardRoute: AppCampaignDashboardRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppEmailMarketingRoute: AppEmailMarketingRouteWithChildren,
+  AppEmailMarketingSettingsRoute: AppEmailMarketingSettingsRoute,
   AppMyCallsRoute: AppMyCallsRoute,
   AppReconciliationRoute: AppReconciliationRoute,
   AppReportsRoute: AppReportsRoute,

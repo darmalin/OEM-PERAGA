@@ -50,6 +50,7 @@ export interface NavItem {
 export interface NavGroup {
   label: string;
   items: NavItem[];
+  globalPermission?: string;
 }
 
 export interface PanelDef {
@@ -104,6 +105,17 @@ export const PANELS: PanelDef[] = [
         items: [
           { label: "Form", to: "/app/campaigns", icon: Megaphone, perms: ["campaign.view"] },
           { label: "Form Dashboard", to: "/app/campaign-dashboard", icon: TrendingUp, perms: ["campaign.view"] },
+        ],
+      },
+      {
+        label: "Email Marketing",
+        globalPermission: "email_marketing.access",
+        items: [
+          { label: "Email Templates", to: "/app/email-marketing/templates", icon: Mail, perms: ["email_marketing.workspace.read"], global: true },
+          { label: "Email Marketing Leads", to: "/app/email-marketing/leads", icon: Users, perms: ["email_marketing.workspace.read"], global: true },
+          { label: "Campaigns", to: "/app/email-marketing/campaigns", icon: Megaphone, perms: ["email_marketing.workspace.read"], global: true },
+          { label: "Reporting", to: "/app/email-marketing/reporting", icon: BarChart3, perms: ["email_marketing.workspace.read"], global: true },
+          { label: "Setup", to: "/app/email-marketing/setup", icon: Settings2, perms: ["email_marketing.workspace.read"], global: true },
         ],
       },
       {
@@ -175,6 +187,7 @@ export const PANELS: PanelDef[] = [
 export function visiblePanels(me: Me): PanelDef[] {
   return PANELS.map((p) => {
     const groups = p.groups
+      .filter((g) => !g.globalPermission || canGlobal(me, g.globalPermission))
       .map((g) => ({ ...g, items: g.items.filter((i) => (i.global ? canGlobal(me, ...i.perms) : can(me, ...i.perms))) }))
       .filter((g) => g.items.length > 0);
     const items = groups.flatMap((g) => g.items);
