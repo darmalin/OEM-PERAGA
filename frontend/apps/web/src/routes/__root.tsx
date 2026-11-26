@@ -2,10 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 
-import { useTheme } from "@/lib/theme";
-
 function Root() {
-  const theme = useTheme();
   return (
     <>
       <Outlet />
@@ -13,7 +10,8 @@ function Root() {
       <Toaster
         position="bottom-right"
         visibleToasts={3}
-        theme={theme}
+        // Light only (owner request 2026-11-26): there is no dark mode.
+        theme="light"
         toastOptions={{
           classNames: {
             toast: "!rounded-[10px] !border !border-line !bg-bg !text-ink !shadow-overlay !font-sans !text-[13px]",

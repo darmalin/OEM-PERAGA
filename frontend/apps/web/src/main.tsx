@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 
 import { queryClient } from "./lib/query";
 import { RouteError, RouteNotFound } from "./ui/route-states";
-import { watchSystemTheme } from "./lib/theme";
 import { routeTree } from "./routeTree.gen";
 
 const router = createRouter({
@@ -31,8 +30,6 @@ declare module "@tanstack/react-router" {
     activationCode?: string;
   }
 }
-
-watchSystemTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

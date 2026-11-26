@@ -1,13 +1,12 @@
 import { api } from "@ems/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LogOut, Maximize2, Menu as MenuIcon, Minimize2, Monitor, Moon, Search, Sun, X } from "lucide-react";
+import { ChevronRight, LogOut, Maximize2, Menu as MenuIcon, Minimize2, Search, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { useMe } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { type PageWidth, setPageWidth, usePageWidth } from "@/lib/layout";
-import { setTheme, type Theme, useTheme } from "@/lib/theme";
 import { Button } from "@/ui/button";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/ui/menu";
 
@@ -29,7 +28,20 @@ function isActive(path: string, to: string, home: string): boolean {
   return root ? path === to : path === to || path.startsWith(`${to}/`);
 }
 
+const GROUPS_KEY = "ems.nav.groups";
+
+/** Groups the person opened or closed by hand, by panel and label; kept in this browser only. */
+function storedGroups(): Record<string, boolean> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? "{}");
+    return value && typeof value === "object" ? (value as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels: PanelDef[]; onNavigate?: () => void }) {
+  const [choices, setChoices] = useState(storedGroups);
   const path = useRouterState({ select: (s) => s.location.pathname });
   // Existing registration detail URLs belong to the Visitor Leads workspace.
   const navigationPath = path.replace(/^\/app\/registrations(?=\/|$)/, "/app/visitor-leads/registrations");
@@ -38,6 +50,29 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
     .flatMap((g) => g.items.map((i) => i.to))
     .filter((to) => isActive(navigationPath, to, panel.home))
     .sort((a, b) => b.length - a.length)[0];
+  // The group of the open page is always open; closing it lasts only until the next page.
+  // Other groups stay as the person left them, closed at first (owner request 2026-11-26: the
+  // menu was too long with every group open).
+  const [closedHere, setClosedHere] = useState<{ label: string; page: string | undefined } | null>(null);
+  const isOpen = (label: string, holdsCurrent: boolean) =>
+    holdsCurrent
+      ? !(closedHere?.label === label && closedHere.page === current)
+      : (choices[`${panel.id}:${label}`] ?? false);
+  const toggle = (label: string, open: boolean, holdsCurrent: boolean) => {
+    if (holdsCurrent) {
+      setClosedHere(open ? { label, page: current } : null);
+      return;
+    }
+    setChoices((prev) => {
+      const next = { ...prev, [`${panel.id}:${label}`]: !open };
+      try {
+        localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        /* storage unavailable: the choice lasts until the page reloads */
+      }
+      return next;
+    });
+  };
   return (
     <nav aria-label={`${panel.label} navigation`} className="brand-nav flex h-full flex-col gap-1 overflow-y-auto px-3 py-4">
       {panels.length > 1 ? (
@@ -58,41 +93,65 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
           ))}
         </div>
       ) : null}
-      {panel.groups.map((g) => (
-        <div key={g.label || "top"} className="mb-2">
-          {g.label ? <p className="px-2 pt-2 pb-1 text-[12px] font-medium text-label">{g.label}</p> : null}
-          <ul className="flex flex-col gap-0.5">
-            {g.items.map((item) => {
-              const active = item.to === current;
-              return (
-                <li key={item.to}>
-                  <Link
-                    to={item.to as "/"}
-                    // Router also sets aria-current; panel roots must not match every child page.
-                    activeOptions={{ exact: item.to !== current || item.to.split("/").length <= 2, includeSearch: false }}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-[13px] text-muted hover:bg-hover hover:text-ink pointer-coarse:h-11",
-                      active && "bg-bg font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)] hover:bg-bg",
-                    )}
-                  >
-                    <item.icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      {panel.groups.map((g) => {
+        const holdsCurrent = g.items.some((i) => i.to === current);
+        const open = !g.label || isOpen(g.label, holdsCurrent);
+        const listId = `nav-${panel.id}-${g.label.toLowerCase().replace(/\W+/g, "-")}`;
+        return (
+          <div key={g.label || "top"} className="mb-1">
+            {g.label ? (
+              <button
+                type="button"
+                onClick={() => toggle(g.label, open, holdsCurrent)}
+                aria-expanded={open}
+                aria-controls={listId}
+                className="flex w-full items-center gap-1 rounded-[6px] px-2 pt-2 pb-1 text-left text-[12px] font-medium text-label hover:text-ink pointer-coarse:h-10"
+              >
+                <span className="flex-1">{g.label}</span>
+                {/* A closed group still shows that the open page is inside it. */}
+                {!open && holdsCurrent ? (
+                  <>
+                    <span className="nav-group-dot size-1.5 rounded-full bg-primary" aria-hidden />
+                    <span className="sr-only">(current page)</span>
+                  </>
+                ) : null}
+                <ChevronRight className={cn("size-3.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
+              </button>
+            ) : null}
+            {open ? (
+              <ul id={listId} className="flex flex-col gap-0.5">
+                {g.items.map((item) => {
+                  const active = item.to === current;
+                  return (
+                    <li key={item.to}>
+                      <Link
+                        to={item.to as "/"}
+                        // Router also sets aria-current; panel roots must not match every child page.
+                        activeOptions={{ exact: item.to !== current || item.to.split("/").length <= 2, includeSearch: false }}
+                        onClick={onNavigate}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-[13px] text-muted hover:bg-hover hover:text-ink pointer-coarse:h-11",
+                          active && "bg-bg font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)] hover:bg-bg",
+                        )}
+                      >
+                        <item.icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+        );
+      })}
     </nav>
   );
 }
 
 function UserMenu() {
   const me = useMe();
-  const theme = useTheme();
   const width = usePageWidth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -116,19 +175,6 @@ function UserMenu() {
           <p className="text-[13px] font-medium">{me.user.full_name}</p>
           <p className="text-[12px] text-label">{me.user.email}</p>
         </div>
-        <MenuSeparator />
-        <MenuLabel>Theme</MenuLabel>
-        <MenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as Theme)}>
-          <MenuRadioItem value="light">
-            <span className="flex items-center gap-2"><Sun className="size-4 text-muted" aria-hidden />Light</span>
-          </MenuRadioItem>
-          <MenuRadioItem value="dark">
-            <span className="flex items-center gap-2"><Moon className="size-4 text-muted" aria-hidden />Dark</span>
-          </MenuRadioItem>
-          <MenuRadioItem value="system">
-            <span className="flex items-center gap-2"><Monitor className="size-4 text-muted" aria-hidden />System</span>
-          </MenuRadioItem>
-        </MenuRadioGroup>
         <MenuSeparator />
         <MenuLabel>Page Width</MenuLabel>
         <MenuRadioGroup value={width} onValueChange={(v) => setPageWidth(v as PageWidth)}>
