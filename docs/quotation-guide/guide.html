@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Panduan Quotation PERAGA Expo</title>
+<style>
+  @font-face { font-family: "Jakarta"; src: url("../exhibitor-guide/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "Inter"; src: url("../exhibitor-guide/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+
+  /* Same palette as the portal (frontend/apps/exhibitor/src/styles.css) and the exhibitor guide:
+     PERAGA red, near-black text, light grey. */
+  :root {
+    --page: #f9fafb; --ink: #181818; --muted: #4b5563; --label: #6b7280; --line: #e5e7eb;
+    --primary: #b80f0a; --primary-soft: #fee2e2; --hero-muted: #fde2e1;
+    --accent: #b80f0a; --accent-ink: #b80f0a; --accent-soft: #fee2e2;
+    --green: #15803d; --green-bg: #dcfce7; --amber: #9a3412; --amber-bg: #ffedd5; --blue: #1d4ed8; --blue-bg: #dbeafe; --gray-bg: #f3f4f6;
+  }
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  @page :first { margin: 0; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Jakarta", sans-serif; font-size: 10.5pt; line-height: 1.55; color: var(--ink); }
+  h1, h2, h3 { font-family: "Jakarta", sans-serif; margin: 0; line-height: 1.2; }
+  p { margin: 0 0 8px; }
+  b, strong { font-weight: 650; }
+
+  /* --- cover ---------------------------------------------------------------------------------- */
+  .cover { height: 297mm; display: flex; flex-direction: column; background: var(--primary); color: #fff; padding: 22mm 20mm 18mm; page-break-after: always; }
+  .cover .logo { align-self: flex-start; background: #fff; border-radius: 14px; padding: 12px 18px; }
+  .cover .logo img { height: 34px; display: block; }
+  .cover .kicker { margin-top: 34mm; font-weight: 600; color: var(--hero-muted); font-size: 12pt; }
+  .cover h1 { font-size: 38pt; font-weight: 800; margin-top: 6px; letter-spacing: -0.5px; }
+  .cover .lede { font-size: 13pt; color: #fff; max-width: 135mm; margin-top: 14px; line-height: 1.5; }
+  .cover .tag { margin-top: 18mm; display: inline-flex; flex-direction: column; align-items: center; background: #fff; color: var(--primary); border-radius: 14px; padding: 10px 22px 14px; position: relative; align-self: flex-start; }
+  .cover .tag::before { content: ""; position: absolute; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+  .cover .tag small { font-size: 9pt; font-weight: 600; color: var(--label); }
+  .cover .tag span { font-family: "Jakarta"; font-weight: 800; font-size: 26pt; line-height: 1; }
+  .cover .route { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .cover .route div { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 12px 14px; }
+  .cover .route b { display: block; font-family: "Jakarta"; font-size: 12pt; }
+  .cover .route span { color: var(--hero-muted); font-size: 9.5pt; }
+  .cover .route i { font-style: normal; display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--primary); font-weight: 700; align-items: center; justify-content: center; font-size: 10pt; margin-bottom: 6px; }
+  .cover .foot { margin-top: 10mm; color: var(--hero-muted); font-size: 9pt; }
+
+  /* --- body ------------------------------------------------------------------------------------ */
+  .chapter { break-before: page; }
+  .chapter-head { break-after: avoid; break-inside: avoid; display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid var(--primary-soft); }
+  .chapter-head .num { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--primary); color: #fff; font-family: "Jakarta"; font-weight: 800; font-size: 18pt; display: flex; align-items: center; justify-content: center; }
+  .chapter-head h2 { font-size: 20pt; font-weight: 800; }
+  .chapter-head p { margin: 2px 0 0; color: var(--muted); }
+  h3 { font-size: 13pt; font-weight: 700; margin: 18px 0 6px; break-after: avoid; }
+  .muted { color: var(--muted); }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 8px 0 12px; }
+  ol.steps li { counter-increment: s; position: relative; padding-left: 34px; margin-bottom: 8px; break-inside: avoid; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 9.5pt; display: flex; align-items: center; justify-content: center; }
+  ul.dots { padding-left: 18px; margin: 6px 0 10px; }
+  ul.dots li { margin-bottom: 4px; }
+
+  /* A button or label exactly as it is written on screen. */
+  .ui { display: inline-block; font-weight: 650; color: var(--primary); background: var(--primary-soft); border-radius: 6px; padding: 0 6px; font-size: 9.5pt; line-height: 1.6; white-space: nowrap; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 9px; font-size: 9pt; font-weight: 650; white-space: nowrap; }
+  .chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .c-gray { background: var(--gray-bg); color: var(--muted); } .c-blue { background: var(--blue-bg); color: var(--primary); }
+  .c-green { background: var(--green-bg); color: var(--green); } .c-amber { background: var(--amber-bg); color: var(--amber); }
+  .c-red { background: var(--accent-soft); color: var(--accent-ink); }
+
+  figure { margin: 10px 0 14px; break-inside: avoid; }
+  figure img { display: block; max-width: 100%; max-height: 118mm; margin: 0 auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 2px 10px rgba(47,49,139,0.08); }
+  figure.narrow img { max-height: 80mm; }
+  figcaption { font-size: 9pt; color: var(--label); margin-top: 6px; text-align: center; }
+    .phones { display: flex; gap: 22px; justify-content: center; }
+  .phones figure { width: 62mm; margin: 6px 0; } .phones img { max-height: 88mm; } .phones figure { width: 46mm; }
+
+  .note { break-inside: avoid; border-radius: 12px; padding: 10px 14px; margin: 10px 0 14px; font-size: 10pt; }
+  .note b.t { display: block; font-family: "Jakarta"; font-size: 10.5pt; margin-bottom: 2px; }
+  .tip { background: var(--primary-soft); } .tip b.t { color: var(--primary); }
+  .warn { background: var(--accent-soft); } .warn b.t { color: var(--accent-ink); }
+  .ok { background: var(--green-bg); } .ok b.t { color: var(--green); }
+
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 10pt; break-inside: avoid; }
+  th { text-align: left; font-size: 9pt; color: var(--label); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { width: 34%; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; break-inside: avoid; }
+  .card h3 { margin-top: 0; font-size: 11.5pt; }
+  .toc { margin-top: 6px; }
+  .toc div { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .toc i { font-style: normal; width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--primary-soft); color: var(--primary); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .toc span { color: var(--muted); font-size: 9.5pt; display: block; }
+</style>
+<style>
+  /* Admin guide extras on top of the exhibitor guide's styles. */
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 14px; }
+  .flow div { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 9.5pt; break-inside: avoid; }
+  .flow b { display: block; font-family: "Jakarta"; font-size: 10pt; color: var(--primary); }
+  .flow i { font-style: normal; color: var(--label); font-size: 8.5pt; display: block; margin-bottom: 2px; }
+  .who { font-size: 8.5pt; font-weight: 650; color: var(--label); }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="logo"><img src="../exhibitor-guide/img/peraga-expo-logo.png" alt="PERAGA Expo" /></div>
+  <div class="kicker">Untuk tim sales dan admin PERAGA Expo</div>
+  <h1>Panduan Quotation</h1>
+  <p class="lede">Membuat penawaran harga booth, mengirim PDF, merevisi, membatalkan, sampai quotation diterima dan masuk ke kontrak.</p>
+  <div class="tag"><small>Menu</small><span style="font-size: 18pt">Exhibitors</span></div>
+  <div class="route">
+    <div><i>1</i><b>Siapkan</b><span>Isi Quotation Settings sekali per edisi</span></div>
+    <div><i>2</i><b>Tawarkan</b><span>Buat quotation dari lead, lalu kirim PDF</span></div>
+    <div><i>3</i><b>Sepakati</b><span>Revise bila perlu, lalu Accept ke kontrak</span></div>
+  </div>
+  <div class="foot">Contoh memakai data demo INATEX 2027. Nama perusahaan, harga, dan tanda tangan di gambar hanya contoh.</div>
+</section>
+
+<section>
+  <div class="chapter-head"><div class="num">0</div><div><h2>Sebelum mulai</h2><p>Alur quotation, siapa yang mengerjakan, dan arti statusnya.</p></div></div>
+
+  <h3>Alur quotation</h3>
+  <figure><img src="img/flow-quotation.png" alt="Alur quotation: Settings, New Quotation, Issued, Download PDF, lalu Revise, Accept sampai kontrak, atau Cancel" style="max-height: none; width: 100%; box-shadow: none" /></figure>
+
+  <h3>Siapa mengerjakan apa</h3>
+  <table>
+    <tr><th>Pekerjaan</th><th>Yang bisa</th></tr>
+    <tr><td>Mengubah Quotation Settings</td><td>Super Admin dan Exhibition Admin (izin <b>booth.manage</b>)</td></tr>
+    <tr><td>Melihat quotation</td><td>Pengguna dengan izin <b>exhibitor_lead.read</b></td></tr>
+    <tr><td>Membuat, Revise, Cancel, Accept</td><td>Sales dan admin pameran dengan izin <b>exhibitor_lead.update</b>, pada lead yang menjadi bagiannya</td></tr>
+  </table>
+
+  <h3>Arti status</h3>
+  <table>
+    <tr><th>Status</th><th>Artinya</th></tr>
+    <tr><td><span class="chip c-blue">Issued</span></td><td>Sudah dibuat dan masih berlaku. Hanya status ini yang bisa di-Revise, Cancel, atau Accept.</td></tr>
+    <tr><td><span class="chip c-green">Accepted</span></td><td>Disetujui perusahaan. Satu lead hanya punya satu quotation Accepted.</td></tr>
+    <tr><td><span class="chip c-gray">Superseded</span></td><td>Sudah digantikan oleh revisi atau oleh quotation lain yang diterima.</td></tr>
+    <tr><td><span class="chip c-gray">Cancelled</span></td><td>Ditarik, dengan alasan yang tetap tercatat.</td></tr>
+  </table>
+  <div class="note tip"><b class="t">Quotation tidak pernah diedit</b>Setiap quotation menyimpan isi yang dicetak. Mengubah Quotation Settings tidak mengubah quotation atau PDF yang sudah dibuat. Bila ada yang salah, pakai Revise.</div>
+</section>
+
+<section class="chapter">
+  <div class="chapter-head"><div class="num">1</div><div><h2>Quotation Settings</h2><p>Isi sekali per edisi, sebelum sales membuat quotation.</p></div></div>
+  <p>Buka menu <b>Exhibitors, Quotation Settings</b>, pilih pameran di <b>Exhibition Type</b>, isi bagian berikut, lalu klik <span class="ui">Save Settings</span>.</p>
+  <ul class="dots">
+    <li><b>Number</b>: <b>Quotation Code</b> dan <b>Start From</b> membentuk nomor seperti 113/PNJS/IIT/XI/2026. Isi Start From dengan nomor berikutnya setelah nomor terakhir di Excel. Edisi dengan kode yang sama berbagi urutan nomor.</li>
+    <li><b>Letter</b>: nama pameran, tempat surat, serta waktu dan lokasi untuk kalimat pembuka.</li>
+    <li><b>Rates per sqm</b>: tarif Raw Space dan Shell Scheme dalam IDR dan USD. Kosongkan tarif USD bila tidak ada penawaran USD.</li>
+  </ul>
+  <figure><img src="../admin-guide/img/c/q01a-settings.png" alt="" style="max-height: 82mm" /><figcaption>Nomor, teks surat, dan tarif per sqm</figcaption></figure>
+  <ul class="dots">
+    <li><b>Discount and VAT</b>: nama diskon bawaan, PPN 12%, dan dasar pengenaan 11/12. Quotation USD dimulai tanpa PPN.</li>
+    <li><b>Default Terms of Payment</b>: termin bawaan, misalnya Booking Fee 30%, First Payment 50%, Last Payment 20%.</li>
+    <li><b>Signed By</b>: nama, jabatan, dan gambar tanda tangan (PNG atau JPEG, maksimal 2 MB).</li>
+  </ul>
+  <figure><img src="../admin-guide/img/c/q01b-settings.png" alt="" style="max-height: 54mm" /><figcaption>Diskon, PPN, termin, dan penanda tangan</figcaption></figure>
+</section>
+
+<section class="chapter">
+  <div class="chapter-head"><div class="num">2</div><div><h2>Membuat quotation</h2><p>Dari tab Quotations di halaman lead.</p></div></div>
+  <p>Buka <b>Exhibitors, Exhibitor Leads</b>, pilih perusahaan, lalu buka tab <b>Quotations</b>. Quotation bisa dibuat di semua tahap kecuali Lost. Tab ini juga menjadi riwayat semua quotation lead tersebut.</p>
+  <figure><img src="img/g01-history.png" alt="" style="max-height: 56mm" /><figcaption>Tab Quotations dengan tombol New Quotation</figcaption></figure>
+
+  <h3>Isi penerima dan ruang</h3>
+  <ol class="steps">
+    <li>Klik <span class="ui">New Quotation</span>.</li>
+    <li><b>Recipient</b>: nama perusahaan, <b>Attention</b> untuk sapaan "Dear, Ms. Novy,", dan alamat dua baris.</li>
+    <li><b>Space</b>: pilih <b>Stand</b> (Raw Space atau Shell Scheme) dan <b>Currency</b>. <b>Booth</b> boleh dikosongkan, dipilih, atau diketik kodenya.</li>
+    <li>Isi <b>Width</b> dan <b>Length</b> dalam meter, atau langsung <b>Area</b>. Isi <b>Complimentary Space</b> bila ada ruang gratis.</li>
+  </ol>
+  <figure><img src="../admin-guide/img/c/q05-new.png" alt="" style="max-height: 100mm" /><figcaption>Summary di kanan berubah setiap kali isian diubah</figcaption></figure>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">Isi harga dan termin</h3>
+  <ol class="steps">
+    <li><b>Price</b>: tarif terisi dari Quotation Settings dan boleh diubah untuk perusahaan ini. Isi <b>Discount (%)</b> dan <b>Discount Name</b>, misalnya Special Discount atau Early Bird.</li>
+    <li>Centang atau hapus centang <b>VAT</b> sesuai penawaran.</li>
+    <li><b>Terms of Payment</b>: ubah nama, persen, dan tanggal. Jumlah persen harus 100%. Klik <span class="ui">Add Term</span> untuk menambah termin.</li>
+    <li>Bagian <b>Letter</b> bisa dibuka untuk mengatur tanggal surat, isi paket, dan catatan tambahan.</li>
+    <li>Periksa <b>Summary</b>, lalu klik <span class="ui">Create Quotation</span>. Nomor resmi diberikan saat ini; nomor di Summary bisa bergeser bila ada quotation lain dibuat lebih dulu.</li>
+  </ol>
+  <figure><img src="img/g02-price-terms.png" alt="" style="max-height: 70mm" /><figcaption>Bagian Price dan Terms of Payment</figcaption></figure>
+</section>
+
+<section>
+  <h3>Cara menghitung</h3>
+  <p>Hitungan mengikuti Excel quotation sales. Contoh ruang 6 m x 6 m, Raw Space Rp 4.850.000 per sqm, diskon 15%:</p>
+  <table>
+    <tr><th>Baris</th><th>Hitungan</th><th style="text-align:right">Hasil</th></tr>
+    <tr><td>Ruang dikenakan biaya</td><td>6 x 6, dikurangi complimentary 0</td><td style="text-align:right">36 sqm</td></tr>
+    <tr><td>Biaya ruang</td><td>36 x Rp 4.850.000</td><td style="text-align:right">Rp 174.600.000</td></tr>
+    <tr><td>Diskon</td><td>15% dari biaya raw space</td><td style="text-align:right">Rp 26.190.000</td></tr>
+    <tr><td>Cost of participant</td><td>Biaya ruang dikurangi diskon</td><td style="text-align:right">Rp 148.410.000</td></tr>
+    <tr><td>PPN</td><td>Rp 148.410.000 x 11/12 x 12%</td><td style="text-align:right">Rp 16.325.100</td></tr>
+    <tr><td><b>Total after tax</b></td><td>Cost of participant + PPN</td><td style="text-align:right"><b>Rp 164.735.100</b></td></tr>
+  </table>
+  <div class="note tip"><b class="t">Shell Scheme dan pembulatan</b>Pada Shell Scheme, diskon tetap dihitung dari tarif raw space. Termin terakhir menyerap selisih pembulatan, sehingga jumlah semua termin selalu sama dengan total.</div>
+</section>
+
+<section class="chapter">
+  <div class="chapter-head"><div class="num">3</div><div><h2>Halaman quotation dan PDF</h2><p>Memeriksa hasil dan mengirimkannya ke perusahaan.</p></div></div>
+  <p>Setelah dibuat, halaman quotation menampilkan hitungan dan data surat. Tombol yang tersedia saat status <span class="chip c-blue">Issued</span>:</p>
+  <ul class="dots">
+    <li><span class="ui">Download PDF</span>: mengunduh surat penawaran untuk dikirim lewat email atau chat. Aplikasi tidak mengirimkannya otomatis.</li>
+    <li><span class="ui">Revise</span>: membuat versi baru dengan nomor baru.</li>
+    <li><span class="ui">Accept</span>: mencatat bahwa perusahaan setuju.</li>
+    <li><span class="ui">Cancel Quotation</span>: menarik quotation dengan alasan.</li>
+  </ul>
+  <figure><img src="../admin-guide/img/c/q06-detail.png" alt="" style="max-height: 60mm" /><figcaption>Halaman quotation berstatus Issued</figcaption></figure>
+  <figure class="narrow"><img src="../admin-guide/img/q10-pdf.png" alt="" style="max-height: 92mm" /><figcaption>PDF dengan kop PT. Peraga Nusantara Jaya Sakti dan tanda tangan</figcaption></figure>
+</section>
+
+<section class="chapter">
+  <div class="chapter-head"><div class="num">4</div><div><h2>Revise dan Cancel</h2><p>Bila penawaran berubah atau tidak jadi.</p></div></div>
+  <h3>Revise</h3>
+  <ol class="steps">
+    <li>Buka quotation berstatus Issued, lalu klik <span class="ui">Revise</span>.</li>
+    <li>Form terbuka dengan isian lama. Ubah yang perlu dan periksa Summary.</li>
+    <li>Klik <span class="ui">Create Quotation</span>. Revisi mendapat nomor baru.</li>
+  </ol>
+  <figure><img src="img/g03-revise.png" alt="" style="max-height: 88mm" /><figcaption>Merevisi quotation 115 dengan diskon baru</figcaption></figure>
+  <p>Quotation lama menjadi <span class="chip c-gray">Superseded</span> dan menunjukkan nomor penggantinya. PDF lamanya tetap bisa diunduh.</p>
+  <figure><img src="img/g04-superseded.png" alt="" /><figcaption>Quotation 115 digantikan oleh 118</figcaption></figure>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">Cancel Quotation</h3>
+  <ol class="steps">
+    <li>Buka quotation berstatus Issued, lalu klik <span class="ui">Cancel Quotation</span>.</li>
+    <li>Isi <b>Reason</b>, lalu klik <span class="ui">Cancel Quotation</span> di halaman konfirmasi. Klik <span class="ui">Back</span> bila tidak jadi.</li>
+  </ol>
+  <figure><img src="img/g05-cancel.png" alt="" /><figcaption>Alasan wajib diisi</figcaption></figure>
+  <p>Quotation tidak terhapus. Nomor, isi, alasan, dan waktunya tetap ada di riwayat.</p>
+  <figure><img src="img/g06-cancelled.png" alt="" /><figcaption>Quotation berstatus Cancelled beserta alasannya</figcaption></figure>
+</section>
+
+<section class="chapter">
+  <div class="chapter-head"><div class="num">5</div><div><h2>Accept sampai kontrak</h2><p>Saat perusahaan menyetujui penawaran.</p></div></div>
+  <ol class="steps">
+    <li>Buka quotation yang disetujui, lalu klik <span class="ui">Accept</span>.</li>
+    <li>Baca perubahan yang ditampilkan, lalu klik <span class="ui">Accept Quotation</span>.</li>
+  </ol>
+  <figure><img src="../admin-guide/img/c/q07-accept.png" alt="" /><figcaption>Halaman konfirmasi Accept</figcaption></figure>
+  <p>Setelah di-Accept:</p>
+  <ul class="dots">
+    <li>Bila lead sudah Opportunity, lead menahan booth dari quotation dengan harga sebelum diskon dan PPN. Bila masih Lead, harga itu dipakai saat booth dipilih nanti.</li>
+    <li>Kontrak Draft, atau kontrak yang dibuat saat <span class="ui">Convert to Exhibitor</span>, memakai harga, diskon, PPN, dan termin quotation.</li>
+    <li>Bila lead sudah punya quotation Accepted lain, yang lama menjadi Superseded.</li>
+  </ul>
+  <figure><img src="../admin-guide/img/c/q08-history.png" alt="" style="max-height: 86mm" /><figcaption>Quotation diterima dan booth E05 ditahan di harga quotation</figcaption></figure>
+</section>
+
+<section class="chapter">
+  <h3 style="margin-top:0">Hasilnya di kontrak</h3>
+  <p>Tab <b>Contract</b> menampilkan <b>VAT</b>, nomor <b>Quotation</b>, dan termin pembayaran. Total kontrak sudah termasuk PPN, dan pembayaran dihitung terhadap total itu.</p>
+  <figure><img src="../admin-guide/img/c/q09-contract-vat.png" alt="" /><figcaption>Kontrak Draft dengan PPN dan termin dari quotation</figcaption></figure>
+
+  <h3>Pertanyaan umum</h3>
+  <div class="grid2">
+    <div class="card"><h3>Ada salah ketik setelah dibuat?</h3><p>Klik Revise, perbaiki, lalu buat quotation baru. Quotation tidak bisa diedit langsung.</p></div>
+    <div class="card"><h3>Tarif di Settings berubah?</h3><p>Quotation lama tetap memakai angka lamanya. Tarif baru hanya dipakai quotation baru.</p></div>
+    <div class="card"><h3>Kenapa nomornya melompat?</h3><p>Setiap quotation yang dibuat, termasuk revisi, memakai satu nomor. Edisi dengan kode yang sama juga berbagi urutan.</p></div>
+    <div class="card"><h3>Perlu penawaran USD?</h3><p>Pilih Currency USD. Tarif USD harus ada, dan PPN tidak dipakai kecuali dicentang.</p></div>
+  </div>
+</section>
+</body>
+</html>
