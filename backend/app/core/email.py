@@ -1,4 +1,5 @@
 import smtplib
+import ssl
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid, parseaddr
@@ -39,6 +40,7 @@ class SmtpAccount:
     from_address: str
     from_name: str | None = None
     reply_to: str | None = None
+    verify_tls: bool = False
 
 
 def env_account() -> SmtpAccount:
@@ -99,10 +101,17 @@ class SmtpSender:
                     att.content, maintype=maintype, subtype=subtype, filename=att.filename
                 )
         try:
-            smtp_cls = smtplib.SMTP_SSL if acc.security == "SSL" else smtplib.SMTP
-            with smtp_cls(acc.host, acc.port, timeout=30) as smtp:
+            tls_context = ssl.create_default_context() if acc.verify_tls else None
+            smtp_connection: smtplib.SMTP
+            if acc.security == "SSL":
+                smtp_connection = smtplib.SMTP_SSL(
+                    acc.host, acc.port, timeout=30, context=tls_context
+                )
+            else:
+                smtp_connection = smtplib.SMTP(acc.host, acc.port, timeout=30)
+            with smtp_connection as smtp:
                 if acc.security == "STARTTLS":
-                    smtp.starttls()
+                    smtp.starttls(context=tls_context)
                 if acc.username:
                     smtp.login(acc.username, acc.password)
                 smtp.send_message(msg)
@@ -121,6 +130,8 @@ class SmtpSender:
         except smtplib.SMTPRecipientsRefused as e:
             codes = sorted({code for code, _ in e.recipients.values()})
             raise PermanentEmailError(f"Recipient refused ({', '.join(map(str, codes))})") from e
+        except ssl.SSLCertVerificationError as e:
+            raise PermanentEmailError("SMTP certificate verification failed.") from e
         except OSError as e:
             raise TransientEmailError(type(e).__name__) from e
         return message_id

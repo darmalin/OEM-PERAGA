@@ -32,6 +32,7 @@ class Grant:
     edition_id: uuid.UUID | None
     team_id: uuid.UUID | None = None
     gate_id: uuid.UUID | None = None
+    role_code: str | None = None
 
     def covers(self, edition_id: uuid.UUID) -> bool:
         return self.edition_id is None or self.edition_id == edition_id

@@ -2660,6 +2660,235 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email-marketing/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workspaces */
+        get: operations["list_workspaces_api_v1_email_marketing_workspaces_get"];
+        put?: never;
+        /** Create Workspace */
+        post: operations["create_workspace_api_v1_email_marketing_workspaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workspace */
+        get: operations["get_workspace_api_v1_email_marketing_workspaces__workspace_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Workspace */
+        patch: operations["update_workspace_api_v1_email_marketing_workspaces__workspace_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates */
+        get: operations["templates_api_v1_email_marketing_workspaces__workspace_id__templates_get"];
+        put?: never;
+        /** Add Template */
+        post: operations["add_template_api_v1_email_marketing_workspaces__workspace_id__templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Template */
+        put: operations["update_template_api_v1_email_marketing_workspaces__workspace_id__templates__template_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Leads */
+        get: operations["leads_api_v1_email_marketing_workspaces__workspace_id__leads_get"];
+        put?: never;
+        /** Add Lead */
+        post: operations["add_lead_api_v1_email_marketing_workspaces__workspace_id__leads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/leads/{lead_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Lead */
+        put: operations["update_lead_api_v1_email_marketing_workspaces__workspace_id__leads__lead_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Groups */
+        get: operations["groups_api_v1_email_marketing_workspaces__workspace_id__groups_get"];
+        put?: never;
+        /** Add Group */
+        post: operations["add_group_api_v1_email_marketing_workspaces__workspace_id__groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Campaigns */
+        get: operations["list_campaigns_api_v1_email_marketing_workspaces__workspace_id__campaigns_get"];
+        put?: never;
+        /** Add Campaign */
+        post: operations["add_campaign_api_v1_email_marketing_workspaces__workspace_id__campaigns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/campaigns/{campaign_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Campaign */
+        post: operations["send_campaign_api_v1_email_marketing_workspaces__workspace_id__campaigns__campaign_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/campaigns/{campaign_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campaign Report */
+        get: operations["campaign_report_api_v1_email_marketing_workspaces__workspace_id__campaigns__campaign_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/smtp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Smtp Setup */
+        get: operations["smtp_setup_api_v1_email_marketing_workspaces__workspace_id__smtp_get"];
+        /** Assign Smtp */
+        put: operations["assign_smtp_api_v1_email_marketing_workspaces__workspace_id__smtp_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/smtp/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Smtp Account */
+        post: operations["create_smtp_account_api_v1_email_marketing_workspaces__workspace_id__smtp_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/email-marketing/unsubscribe/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unsubscribe Confirmation */
+        get: operations["unsubscribe_confirmation_api_v1_public_email_marketing_unsubscribe__token__get"];
+        put?: never;
+        /** Unsubscribe */
+        post: operations["unsubscribe_api_v1_public_email_marketing_unsubscribe__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gates": {
         parameters: {
             query?: never;
@@ -3192,6 +3421,28 @@ export interface components {
         AllowancesIn: {
             /** Tiers */
             tiers: components["schemas"]["AllowanceTierIO-Input"][];
+        };
+        /** ArtworkCell */
+        ArtworkCell: {
+            /**
+             * Src
+             * Format: uri
+             */
+            src: string;
+            /** Width */
+            width: number;
+            /**
+             * Alt
+             * @default
+             */
+            alt: string;
+            /** Href */
+            href?: string | null;
+            /**
+             * Unsubscribe
+             * @default false
+             */
+            unsubscribe: boolean;
         };
         /** AssignedCount */
         AssignedCount: {
@@ -3812,6 +4063,21 @@ export interface components {
              */
             checked_in: number;
         };
+        /** CampaignIn */
+        CampaignIn: {
+            /** Name */
+            name: string;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+        };
         /** CampaignLinkIn */
         CampaignLinkIn: {
             /**
@@ -3908,6 +4174,49 @@ export interface components {
             gtm_container_id?: string | null;
             /** Version */
             version: number;
+        };
+        /** CampaignOut */
+        CampaignOut: {
+            /** Name */
+            name: string;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Subject */
+            subject: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "Draft" | "Sending" | "Sent" | "Completed with failures";
+            /** Total */
+            total: number;
+            /** Sent */
+            sent: number;
+            /** Failed */
+            failed: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Pending */
+            pending: number;
+        };
+        /** CampaignReport */
+        CampaignReport: {
+            campaign: components["schemas"]["CampaignOut"];
+            /** Recipients */
+            recipients: components["schemas"]["RecipientOut"][];
         };
         /** CampaignRow */
         CampaignRow: {
@@ -4914,6 +5223,8 @@ export interface components {
             is_active: boolean;
             /** Is Default */
             is_default: boolean;
+            /** Marketing Only */
+            marketing_only: boolean;
             /** Last Test At */
             last_test_at: string | null;
             /** Last Test Ok */
@@ -5010,7 +5321,7 @@ export interface components {
          * EmailKind
          * @enum {string}
          */
-        EmailKind: "QR_CONFIRMATION" | "PASSWORD_RESET" | "FOLLOWUP_REMINDER" | "TEST" | "ORDER_RECEIVED" | "ORDER_ALERT";
+        EmailKind: "QR_CONFIRMATION" | "PASSWORD_RESET" | "FOLLOWUP_REMINDER" | "TEST" | "ORDER_RECEIVED" | "ORDER_ALERT" | "MARKETING_CAMPAIGN";
         /** EmailLogOut */
         EmailLogOut: {
             event: components["schemas"]["EmailEvent"];
@@ -5711,6 +6022,23 @@ export interface components {
             /** Gate Id */
             gate_id?: string | null;
         };
+        /** GroupIn */
+        GroupIn: {
+            /** Name */
+            name: string;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /** Name */
+            name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Count */
+            count: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -5950,6 +6278,17 @@ export interface components {
             op: components["schemas"]["ConditionOp"];
             /** Value */
             value?: unknown;
+        };
+        /** LeadCreate */
+        LeadCreate: {
+            /** Name */
+            name: string;
+            /** Opted In */
+            opted_in: boolean;
+            /** Group Ids */
+            group_ids?: string[];
+            /** Email */
+            email: string;
         };
         /** LeadCreateIn */
         LeadCreateIn: {
@@ -6363,6 +6702,15 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** LeadUpdate */
+        LeadUpdate: {
+            /** Name */
+            name: string;
+            /** Opted In */
+            opted_in: boolean;
+            /** Group Ids */
+            group_ids?: string[];
+        };
         /** LeadUpdateIn */
         LeadUpdateIn: {
             /** Lead Date */
@@ -6402,6 +6750,15 @@ export interface components {
             } | null;
             /** Version */
             version: number;
+        };
+        /** LeadsOut */
+        LeadsOut: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["MarketingLeadOut"][];
+            /** Groups */
+            groups: components["schemas"]["GroupOut"][];
         };
         /** LeadsReport */
         LeadsReport: {
@@ -6463,6 +6820,24 @@ export interface components {
              * @default false
              */
             required: boolean;
+        };
+        /** MarketingLeadOut */
+        MarketingLeadOut: {
+            /** Name */
+            name: string;
+            /** Opted In */
+            opted_in: boolean;
+            /** Group Ids */
+            group_ids?: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Unsubscribed */
+            unsubscribed: boolean;
         };
         /** MeOut */
         MeOut: {
@@ -7926,6 +8301,15 @@ export interface components {
             /** Rate */
             rate: string;
         };
+        /** RecipientOut */
+        RecipientOut: {
+            /** Email */
+            email: string;
+            /** Status */
+            status: string;
+            /** Sent At */
+            sent_at: string | null;
+        };
         /**
          * RegistrationChannel
          * @enum {string}
@@ -8454,11 +8838,23 @@ export interface components {
             /** Version */
             version?: number | null;
         };
+        /** SmtpConfig */
+        SmtpConfig: {
+            /** Account Id */
+            account_id: string | null;
+        };
         /**
          * SmtpSecurity
          * @enum {string}
          */
         SmtpSecurity: "NONE" | "STARTTLS" | "SSL";
+        /** SmtpSetup */
+        SmtpSetup: {
+            /** Account Id */
+            account_id: string | null;
+            /** Accounts */
+            accounts: components["schemas"]["EmailAccountOut"][];
+        };
         /** StaffOrderOut */
         StaffOrderOut: {
             /**
@@ -8712,6 +9108,73 @@ export interface components {
          * @enum {string}
          */
         TelemarketingStatus: "NEW" | "ANSWER" | "NO_ANSWER" | "RECONTACTED" | "RETRY_NO_ANSWER";
+        /** TemplateBlock */
+        TemplateBlock: {
+            /**
+             * Kind
+             * @default paragraph
+             * @enum {string}
+             */
+            kind: "heading" | "paragraph" | "button" | "image" | "divider" | "artwork";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Url */
+            url?: string | null;
+            /**
+             * Align
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /**
+             * Color
+             * @default #222222
+             */
+            color: string;
+            /**
+             * Size
+             * @default 16
+             */
+            size: number;
+            /**
+             * Bold
+             * @default false
+             */
+            bold: boolean;
+            /**
+             * Italic
+             * @default false
+             */
+            italic: boolean;
+            /** Cells */
+            cells?: components["schemas"]["ArtworkCell"][] | null;
+        };
+        /** TemplateIn */
+        TemplateIn: {
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Blocks */
+            blocks: components["schemas"]["TemplateBlock"][];
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Name */
+            name: string;
+            /** Subject */
+            subject: string;
+            /** Blocks */
+            blocks: components["schemas"]["TemplateBlock"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** TermIn */
         "TermIn-Input": {
             /** Label */
@@ -9010,6 +9473,44 @@ export interface components {
              * Format: uuid
              */
             edition_id: string;
+        };
+        /** WorkspaceCreate */
+        WorkspaceCreate: {
+            /** Name */
+            name: string;
+            /** Country */
+            country?: string | null;
+            /** Exhibition Id */
+            exhibition_id?: string | null;
+            /** Member Emails */
+            member_emails?: string[];
+        };
+        /** WorkspaceOut */
+        WorkspaceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Country */
+            country: string | null;
+            /** Exhibition Id */
+            exhibition_id: string | null;
+            /** Member Emails */
+            member_emails?: string[] | null;
+        };
+        /** WorkspaceUpdate */
+        WorkspaceUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Exhibition Id */
+            exhibition_id?: string | null;
+            /** Member Emails */
+            member_emails?: string[] | null;
         };
     };
     responses: never;
@@ -15687,6 +16188,690 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicSubmissionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspaces_api_v1_email_marketing_workspaces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"][];
+                };
+            };
+        };
+    };
+    create_workspace_api_v1_email_marketing_workspaces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_workspace_api_v1_email_marketing_workspaces__workspace_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_workspace_api_v1_email_marketing_workspaces__workspace_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    templates_api_v1_email_marketing_workspaces__workspace_id__templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_template_api_v1_email_marketing_workspaces__workspace_id__templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_api_v1_email_marketing_workspaces__workspace_id__templates__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leads_api_v1_email_marketing_workspaces__workspace_id__leads_get: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_lead_api_v1_email_marketing_workspaces__workspace_id__leads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingLeadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_lead_api_v1_email_marketing_workspaces__workspace_id__leads__lead_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingLeadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    groups_api_v1_email_marketing_workspaces__workspace_id__groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_group_api_v1_email_marketing_workspaces__workspace_id__groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_campaigns_api_v1_email_marketing_workspaces__workspace_id__campaigns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_campaign_api_v1_email_marketing_workspaces__workspace_id__campaigns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_campaign_api_v1_email_marketing_workspaces__workspace_id__campaigns__campaign_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    campaign_report_api_v1_email_marketing_workspaces__workspace_id__campaigns__campaign_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    smtp_setup_api_v1_email_marketing_workspaces__workspace_id__smtp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmtpSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_smtp_api_v1_email_marketing_workspaces__workspace_id__smtp_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmtpConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmtpConfig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_smtp_account_api_v1_email_marketing_workspaces__workspace_id__smtp_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_confirmation_api_v1_public_email_marketing_unsubscribe__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_v1_public_email_marketing_unsubscribe__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
                 };
             };
             /** @description Validation Error */

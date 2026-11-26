@@ -11,6 +11,7 @@ class EmailKind(StrEnum):
     # An exhibitor submitted an order: the exhibitor's copy, and the alert to the lead's owner.
     ORDER_RECEIVED = "ORDER_RECEIVED"
     ORDER_ALERT = "ORDER_ALERT"
+    MARKETING_CAMPAIGN = "MARKETING_CAMPAIGN"
 
 
 # Emails about the system itself go through the default account, never an edition's.

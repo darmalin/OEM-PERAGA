@@ -1,0 +1,77 @@
+# Email Marketing on staging
+
+The Admin sidebar places Email Marketing between Marketing and Gate.
+
+| Menu | Workflow |
+|---|---|
+| Email Templates | Build reusable emails with formatted headings and paragraphs, buttons, image URLs and dividers. Preview the layout while editing. External images render in the recipient's email client. |
+| Email Marketing Leads | Store contacts, record consent, assign contacts to one or more groups, and see workspace and group totals. |
+| Campaigns | Create a draft from a template and one contact group. Confirm the send. See status and the percentage accepted by SMTP. |
+| Reporting | Choose a campaign and review pending, sent, failed and cancelled counts plus the delivery status of each recipient. |
+| Setup | Manage workspaces and members. Create, assign and test a campaign SMTP account. |
+
+Start in Setup. Create a workspace if needed, add an SMTP account, send a test to
+its sender address and assign it to the workspace. Create a template and a contact
+group, add consented leads, then create and queue a campaign.
+
+Workspace grants use the EMS global role scope. Membership limits workspace data
+access for non-Super Admins. Assign both `email_marketing.access` and
+`email_marketing.workspace.read` for read access, plus
+`email_marketing.workspace.manage` for changes and sends. SMTP credentials and
+test actions require global `email_account.manage`. Campaign-only accounts cannot
+become the transactional default, and authenticated campaign SMTP requires TLS.
+Setup can also assign a suitable existing shared SMTP account.
+
+## Change log
+
+### 2026-11-26 · Visitor EDM template
+
+- Saved `VISITOR_EDM 1 (final)` in the staging workspace `test`. The template
+  uses PDF artwork for visual fidelity and retains the six original links and
+  April 2025 event dates. The footer uses the EMS recipient unsubscribe URL.
+- Hosted the artwork in `frontend/apps/web/public/email-marketing/visitor-edm/`.
+  The preview and sent email assemble the same artwork rows.
+
+### 2026-11-26 · Migration 0042
+
+- Replaced the initial Overview and Marketing Settings sidebar entries with the
+  five menus above. Moved workspace management under Setup.
+- Added the template editor, contact records and groups, campaign drafts, and
+  recipient-level delivery reports.
+- Added encrypted SMTP account management and workspace assignment. Integrated
+  campaign sending with the existing EMS email queue, outbox and Celery worker.
+- Added recipient snapshots, consent checks, unsubscribe links, and live send
+  progress based on delivery job status.
+
+### 2026-11-26 · Migration 0041
+
+- Added the Email Marketing sidebar section between Marketing and Gate.
+- Added workspace storage, optional country and exhibition links, membership,
+  access permissions, and audit history for workspace changes.
+
+## Staging verification
+
+- Applied migrations through `0042` and verified staging API readiness.
+- Passed 47 backend tests and 7 frontend navigation tests.
+- Verified the five menus in a browser and ran a campaign through Celery to
+  100% sent using an isolated test transport. Live provider delivery remains
+  unverified and can be checked with **Send test** in Setup.
+
+## Delivery and scope
+
+Migrations `0041` and `0042` add workspace and campaign data. Drafts copy the
+template content. Queueing snapshots subscribed group members and inserts email
+jobs and outbox events in the same transaction. Celery sends at up to 30
+campaign messages per minute per worker and checks consent again before sending.
+The staging limit is 500 subscribed recipients per campaign. Emails include a
+workspace unsubscribe link. An SMTP success counts as Sent. The report
+measures SMTP acceptance and queue outcomes.
+
+A worker can retry on temporary SMTP errors. Delivery inherits the existing
+at-least-once SMTP transport. A crash after SMTP accepts a message and before
+EMS records the result can cause a duplicate attempt.
+
+This staging release covers manual lead and group entry, immediate campaign
+sending and delivery reporting. Bulk import, dynamic segments, scheduled and
+recurring sends, open and click analytics, delivery feedback, and Indonesian
+localization are pending.

@@ -53,3 +53,23 @@ describe("Follow-up work in Visitor Leads", () => {
     expect(items.map((item) => item.to)).not.toContain("/app/followups");
   });
 });
+
+describe("Email Marketing workspace", () => {
+  const access = ["email_marketing.access", "email_marketing.workspace.read"];
+  const existing = ["campaign.view", "gate.view_history"];
+  const groups = (m: Me) => visiblePanels(m).find((p) => p.id === "app")?.groups ?? [];
+
+  it("places Email Marketing between Marketing and Gate", () => {
+    const allowed = groups(me([...existing, ...access], access));
+    expect(allowed.map((group) => group.label)).toEqual(["", "Marketing", "Email Marketing", "Gate"]);
+    expect(allowed.find((group) => group.label === "Email Marketing")?.items.map((item) => item.to))
+      .toEqual(["templates", "leads", "campaigns", "reporting", "setup"].map((section) => `/app/email-marketing/${section}`));
+  });
+
+  it("requires both workspace permissions at global scope", () => {
+    for (const global of [[], access.slice(0, 1), access.slice(1)]) {
+      expect(groups(me([...existing, ...access], global)).map((group) => group.label))
+        .not.toContain("Email Marketing");
+    }
+  });
+});

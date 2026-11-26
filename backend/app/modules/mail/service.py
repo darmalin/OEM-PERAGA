@@ -1,6 +1,7 @@
 """Outgoing email: sending accounts, the queue every email goes through, and the email log."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -48,6 +49,7 @@ _ACCOUNT_FIELDS = (
     "username",
     "is_active",
     "is_default",
+    "marketing_only",
 )
 
 
@@ -143,19 +145,37 @@ async def resolve_account(
         edition = await exhibitions_service.get_edition_by_id(session, job.edition_id)
         if edition is not None and edition.email_account_id is not None:
             account = await repo.get_account(session, edition.email_account_id)
-            if account is not None and not account.is_active:
+            if account is not None and (not account.is_active or account.marketing_only):
                 account = None
     if account is None and job.kind != EmailKind.TEST:
         account = await repo.default_account(session)
     if account is None:
         return None, env_account()
-    return account, _smtp(account)
+    smtp = _smtp(account)
+    return account, replace(smtp, verify_tls=True) if account.marketing_only else smtp
 
 
-async def begin_attempt(session: AsyncSession, job: EmailJob) -> SmtpAccount:
+async def marketing_account(
+    session: AsyncSession, account_id: uuid.UUID | None
+) -> SmtpAccount | None:
+    """Campaigns require an active account with TLS for authentication."""
+    account = await repo.get_account(session, account_id) if account_id else None
+    if (
+        account is None
+        or not account.is_active
+        or (account.username and account.security == "NONE")
+    ):
+        return None
+    return replace(_smtp(account), verify_tls=True)
+
+
+async def begin_attempt(
+    session: AsyncSession, job: EmailJob, smtp: SmtpAccount | None = None
+) -> SmtpAccount:
     """Mark SENDING, count the attempt, record the account. The caller commits."""
-    account, smtp = await resolve_account(session, job)
-    job.account_id = account.id if account else None
+    if smtp is None:
+        account, smtp = await resolve_account(session, job)
+        job.account_id = account.id if account else None
     job.from_address = smtp.from_address
     job.status = EmailJobStatus.SENDING
     job.attempts += 1
@@ -217,7 +237,7 @@ async def list_accounts(session: AsyncSession, ctx: AuthContext) -> list[EmailAc
 async def account_choices(session: AsyncSession) -> list[EmailAccountBrief]:
     """Active accounts for the edition's Email Account select (edition admins)."""
     rows = await repo.list_accounts(session, only_active=True)
-    return [EmailAccountBrief.model_validate(a) for a in rows]
+    return [EmailAccountBrief.model_validate(a) for a in rows if not a.marketing_only]
 
 
 async def get_account(
@@ -243,15 +263,20 @@ async def _flush_account(session: AsyncSession) -> None:
 
 
 async def create_account(
-    session: AsyncSession, ctx: AuthContext, data: EmailAccountIn
+    session: AsyncSession, ctx: AuthContext, data: EmailAccountIn, *, marketing_only: bool = False
 ) -> EmailAccountOut:
     _require_manage(ctx)
+    if marketing_only and data.username and data.security == "NONE":
+        raise ValidationFailed("Use STARTTLS or SSL when SMTP credentials are configured.")
     values = data.model_dump(exclude={"password"})
     account = EmailAccount(
         **values,
         password_enc=encrypt(data.password) if data.password else None,
         # The first account becomes the default, so system email has one at once.
-        is_default=await repo.default_account(session) is None and data.is_active,
+        is_default=not marketing_only
+        and data.is_active
+        and await repo.default_account(session) is None,
+        marketing_only=marketing_only,
         created_by=ctx.user.id,
         updated_by=ctx.user.id,
     )
@@ -287,6 +312,8 @@ async def update_account(
         # Required columns ignore an explicit null; optional ones are cleared by it.
         if value is not None or key in ("from_name", "reply_to", "username"):
             setattr(account, key, value)
+    if account.marketing_only and account.username and account.security == "NONE":
+        raise ValidationFailed("Use STARTTLS or SSL when SMTP credentials are configured.")
     if data.password:
         account.password_enc = encrypt(data.password)
     account.updated_by = ctx.user.id
@@ -313,6 +340,8 @@ async def set_default(
     account = await repo.get_account(session, account_id, for_update=True)
     if account is None:
         raise NotFound("Email account not found.")
+    if account.marketing_only:
+        raise ValidationFailed("Marketing-only accounts cannot be the system default.")
     if not account.is_active:
         raise ValidationFailed("Turn the account on before making it the default.")
     if not account.is_default:

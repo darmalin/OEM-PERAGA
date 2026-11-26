@@ -323,3 +323,18 @@ async def is_team_agent(session: AsyncSession, user_id: uuid.UUID) -> bool:
         )
         is not None
     )
+
+
+async def active_user_ids_by_email(
+    session: AsyncSession, emails: set[str]
+) -> dict[str, uuid.UUID]:
+    rows = await session.execute(
+        select(User.email, User.id).where(User.email.in_(emails), User.is_active.is_(True))
+    )
+    return {email: user_id for email, user_id in rows}
+
+
+async def user_emails(session: AsyncSession, user_ids: set[uuid.UUID]) -> list[str]:
+    return list(
+        await session.scalars(select(User.email).where(User.id.in_(user_ids)).order_by(User.email))
+    )

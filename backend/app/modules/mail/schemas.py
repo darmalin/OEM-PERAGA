@@ -61,6 +61,7 @@ class EmailAccountOut(BaseModel):
     has_password: bool = False
     is_active: bool
     is_default: bool
+    marketing_only: bool
     last_test_at: datetime | None
     last_test_ok: bool | None
     last_test_detail: str | None

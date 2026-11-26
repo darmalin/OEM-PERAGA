@@ -66,6 +66,7 @@ def run_async[T](coro: Coroutine[Any, Any, T]) -> T:
 celery_app.conf.include = [
     "app.core.tasks",
     "app.modules.identity.tasks",
+    "app.modules.email_marketing.tasks",
     "app.modules.importexport.tasks",
     "app.modules.mail.tasks",
     "app.modules.orders.tasks",

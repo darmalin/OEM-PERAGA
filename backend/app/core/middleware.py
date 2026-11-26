@@ -37,10 +37,13 @@ def install_middleware(app: FastAPI) -> None:
             response.headers.setdefault(k, v)
         if not request.url.path.endswith("/docs"):
             response.headers.setdefault("Content-Security-Policy", _API_CSP)
+        path = request.url.path
+        if path.startswith("/api/v1/public/email-marketing/unsubscribe/"):
+            path = "/api/v1/public/email-marketing/unsubscribe/{token}"
         logger.info(
             "request",
             method=request.method,
-            path=request.url.path,
+            path=path,
             status=response.status_code,
             duration_ms=round((time.perf_counter() - started) * 1000, 1),
         )

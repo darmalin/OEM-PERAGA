@@ -6,6 +6,16 @@ from app.core.idempotency import IdempotencyKey
 from app.core.outbox import OutboxEvent
 from app.modules.campaigns.models import CampaignLink, CampaignSubmission, CampaignView
 from app.modules.checkin.models import Gate, ScanAttempt, ScannerDevice, VisitorCheckin
+from app.modules.email_marketing.models import (
+    MarketingCampaign,
+    MarketingGroup,
+    MarketingGroupMember,
+    MarketingLead,
+    MarketingRecipient,
+    MarketingTemplate,
+    MarketingWorkspace,
+    MarketingWorkspaceMember,
+)
 from app.modules.exhibitions.models import Edition, EditionCounter, Exhibition, Venue
 from app.modules.exhibitors.models import (
     Booth,
@@ -102,6 +112,14 @@ __all__ = [
     "ImportRowError",
     "LeadAssignmentHistory",
     "LeadSourceOption",
+    "MarketingCampaign",
+    "MarketingGroup",
+    "MarketingGroupMember",
+    "MarketingLead",
+    "MarketingRecipient",
+    "MarketingTemplate",
+    "MarketingWorkspace",
+    "MarketingWorkspaceMember",
     "OrderForm",
     "OrderFormAllowance",
     "OrderFormItem",
