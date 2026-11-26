@@ -15,8 +15,9 @@ describe("Sidebar active navigation", () => {
     ["/app/visitor-leads/registrations", "Visitor Leads"],
     ["/app/registrations/example", "Visitor Leads"],
     ["/app/visitor-leads?search=test", "Visitor Leads"],
-    ["/app/exhibitors", "Exhibitors"],
-    ["/app/exhibitors/copy", "Copy Exhibitors"],
+    ["/app/exhibitor-leads", "Exhibitor Leads"],
+    ["/app/exhibitor-leads/closed", "Closed Leads"],
+    ["/app/exhibitor-leads/copy", "Copy Leads"],
     ["/system", "Health"],
     ["/system/users", "Users"],
   ])("marks only the current menu at %s", async (path, label) => {

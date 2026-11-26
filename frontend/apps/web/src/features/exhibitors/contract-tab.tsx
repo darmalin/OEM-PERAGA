@@ -16,7 +16,7 @@ import { Input, Select, Textarea } from "@/ui/input";
 import { Facts, FormActions } from "@/ui/page";
 import { EmptyState, ErrorState, FormSkeleton } from "@/ui/states";
 
-import { type Contract, contractQuery, type ExhibitorLead } from "./queries";
+import { type Contract, contractQuery, type ExhibitorLead, isExhibitor } from "./queries";
 
 interface ContractValues {
   pic_name: string;
@@ -40,8 +40,8 @@ const toValues = (c: Contract): ContractValues => ({
 
 /** The contract made at Convert: filled in the portal (or here), signed PDF, then read-only. */
 export function ContractTab({ lead, timezone }: { lead: ExhibitorLead; timezone?: string }) {
-  const q = useQuery({ ...contractQuery(lead.id), enabled: lead.stage === "EXHIBITOR" });
-  if (lead.stage !== "EXHIBITOR") {
+  const q = useQuery({ ...contractQuery(lead.id), enabled: isExhibitor(lead.stage) });
+  if (!isExhibitor(lead.stage)) {
     return <EmptyState title="The contract is created when the lead is converted to an exhibitor." />;
   }
   if (q.isPending) return <FormSkeleton />;

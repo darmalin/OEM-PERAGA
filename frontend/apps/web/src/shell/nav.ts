@@ -1,4 +1,5 @@
 import {
+  Archive,
   AtSign,
   Inbox,
   BarChart3,
@@ -26,7 +27,6 @@ import {
   Settings2,
   ShieldCheck,
   Smartphone,
-  Store,
   Signpost,
   Tags,
   TrendingUp,
@@ -82,22 +82,16 @@ export const PANELS: PanelDef[] = [
         ],
       },
       {
-        // Selling a booth, up to Convert.
-        label: "Sales",
-        items: [
-          { label: "Exhibitor Leads", to: "/app/exhibitor-leads", icon: Handshake, perms: ["exhibitor_lead.read"] },
-          { label: "Booths", to: "/app/booths", icon: LayoutGrid, perms: ["booth.manage", "exhibitor_lead.read"] },
-          { label: "Quotation Settings", to: "/app/quotation-settings", icon: FileText, perms: ["booth.manage"] },
-        ],
-      },
-      {
-        // Converted leads and what they order (owner request 2026-11-26).
         label: "Exhibitors",
         items: [
-          { label: "Exhibitors", to: "/app/exhibitors", icon: Store, perms: ["exhibitor_lead.read"] },
+          { label: "Exhibitor Leads", to: "/app/exhibitor-leads", icon: Handshake, perms: ["exhibitor_lead.read"] },
+          // Won and Lost leads, and copying an edition's leads (owner request 2026-11-26).
+          { label: "Closed Leads", to: "/app/exhibitor-leads/closed", icon: Archive, perms: ["exhibitor_lead.read"] },
+          { label: "Copy Leads", to: "/app/exhibitor-leads/copy", icon: CopyPlus, perms: ["exhibitor_lead.create"] },
+          { label: "Booths", to: "/app/booths", icon: LayoutGrid, perms: ["booth.manage", "exhibitor_lead.read"] },
           { label: "Orders", to: "/app/exhibitor-orders", icon: PackageCheck, perms: ["exhibitor_lead.read"] },
           { label: "Order Forms", to: "/app/order-forms", icon: ClipboardPen, perms: ["order_form.manage"] },
-          { label: "Copy Exhibitors", to: "/app/exhibitors/copy", icon: CopyPlus, perms: ["exhibitor_lead.create"] },
+          { label: "Quotation Settings", to: "/app/quotation-settings", icon: FileText, perms: ["booth.manage"] },
         ],
       },
       {

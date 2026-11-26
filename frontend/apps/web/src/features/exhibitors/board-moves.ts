@@ -22,6 +22,8 @@ export function boardMoves(lead: Pick<ExhibitorLead, "stage" | "booth_id">, perm
       if (perms.invite) moves.push({ to: "EXHIBITOR", kind: lead.booth_id ? "convert-page" : "booth-page" });
       return moves;
     }
+    case "EXHIBITOR":
+      return [{ to: "WON", kind: "stage-page" }];
     case "LOST":
       return [{ to: "LEAD", kind: "direct" }];
     default:

@@ -28,10 +28,10 @@ export function ExhibitorPipelinePanel({ editionId }: { editionId: string }) {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <div className="flex flex-col gap-6 p-5">
-          <div className="grid grid-cols-2 gap-5 md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-5 md:grid-cols-6">
             {q.data.stages.map((s) => (
-              s.stage === "EXHIBITOR" ? (
-                <Link key={s.stage} to="/app/exhibitors" search={{ page: 1, page_size: 20 }} className="rounded-[8px] hover:bg-subtle">
+              s.stage === "WON" || s.stage === "LOST" ? (
+                <Link key={s.stage} to="/app/exhibitor-leads/closed" search={{ stage: s.stage, page: 1, page_size: 20 }} className="rounded-[8px] hover:bg-subtle">
                   <Metric label={label("sales_stage", s.stage)} value={s.count} />
                 </Link>
               ) : (

@@ -11,12 +11,12 @@ import { Metric } from "@/ui/metric";
 import { EmptyState, ErrorState, TableSkeleton } from "@/ui/states";
 import { type Column, ListTable } from "@/ui/table";
 
-import { contractQuery, type ExhibitorLead, type Payment, paymentsQuery } from "./queries";
+import { contractQuery, type ExhibitorLead, isExhibitor, type Payment, paymentsQuery } from "./queries";
 
 /** Installments recorded against the signed contract and what is still owed. */
 export function PaymentsTab({ lead }: { lead: ExhibitorLead; timezone?: string }) {
   const me = useMe();
-  const exhibitor = lead.stage === "EXHIBITOR";
+  const exhibitor = isExhibitor(lead.stage);
   const contract = useQuery({ ...contractQuery(lead.id), enabled: exhibitor });
   const q = useQuery({ ...paymentsQuery(lead.id), enabled: exhibitor });
   if (!exhibitor) return <EmptyState title="Payments are recorded after the lead is converted and the contract is signed." />;

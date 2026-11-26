@@ -9,10 +9,11 @@ from app.modules.exhibitors.rules import (
     payment_state,
 )
 
-LEAD, OPP, EXH, LOST = (
+LEAD, OPP, EXH, WON, LOST = (
     SalesStage.LEAD,
     SalesStage.OPPORTUNITY,
     SalesStage.EXHIBITOR,
+    SalesStage.WON,
     SalesStage.LOST,
 )
 
@@ -29,6 +30,11 @@ LEAD, OPP, EXH, LOST = (
         (EXH, LEAD, False),
         (EXH, OPP, False),
         (EXH, LOST, False),
+        (EXH, WON, True),
+        (WON, EXH, True),
+        (OPP, WON, False),
+        (WON, LOST, False),
+        (WON, LEAD, False),
         (LOST, LEAD, True),
         (LOST, OPP, False),
         (LOST, EXH, False),

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { exhibitorLeadQuery } from "@/features/exhibitors/queries";
+import { exhibitorLeadQuery, isExhibitor } from "@/features/exhibitors/queries";
 import { quotationQuery } from "@/features/quotations/queries";
 import { formatMoney } from "@/lib/format";
 import { notifyError, notifySuccess } from "@/lib/notify";
@@ -44,7 +44,7 @@ function AcceptQuotation() {
 
   const l = lead.data;
   const d = q.data;
-  const canHold = l?.stage === "OPPORTUNITY" || l?.stage === "EXHIBITOR";
+  const canHold = l?.stage === "OPPORTUNITY" || isExhibitor(l?.stage);
   return (
     <Page className="max-w-[760px]">
       <PageHead title="Accept Quotation" back={back} meta="The company agreed to this quotation." />
@@ -61,7 +61,7 @@ function AcceptQuotation() {
                   <li>When the lead holds a booth, it takes the quoted price {formatMoney(d.gross_amount, d.currency)}.</li>
                 )}
                 <li>
-                  {l.stage === "EXHIBITOR" ? "The Draft contract" : "The contract made at Convert"} takes the price, the discount
+                  {isExhibitor(l.stage) ? "The Draft contract" : "The contract made at Convert"} takes the price, the discount
                   {Number(d.vat_rate) > 0 ? ", the VAT" : ""} and the terms of payment: total {formatMoney(d.total_amount, d.currency)}.
                 </li>
                 <li>Another accepted quotation of this lead, if any, becomes Superseded.</li>

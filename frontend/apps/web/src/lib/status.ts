@@ -53,6 +53,7 @@ const TONES: Record<string, Tone> = {
   LEAD: "gray",
   OPPORTUNITY: "blue",
   EXHIBITOR: "green",
+  WON: "green",
   LOST: "red",
   SIGNED: "green",
   VERIFIED: "green",

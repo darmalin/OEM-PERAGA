@@ -83,7 +83,7 @@ function ExhibitorLeadList() {
       <Panel>
         <FilterBar active={filtered} onClear={clear}>
           <SearchFilter value={s.q} onChange={(q) => set({ q })} placeholder="Search company, contact, email or phone" />
-          <SelectFilter label="Stage" value={s.stage} onChange={(v) => set({ stage: v as Search["stage"] })} options={options("sales_stage").filter((o) => o.value !== "EXHIBITOR")} />
+          <SelectFilter label="Stage" value={s.stage} onChange={(v) => set({ stage: v as Search["stage"] })} options={options("sales_stage").filter((o) => (LEAD_STAGES as readonly string[]).includes(o.value))} />
           <SelectFilter label="Lead Owner" value={s.owner} onChange={(owner) => set({ owner })} options={(owners.data?.owners ?? []).map((o) => ({ value: o.id, label: o.id === me.user.id ? `${o.full_name} (me)` : o.full_name }))} />
         </FilterBar>
         <ListBody

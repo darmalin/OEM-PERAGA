@@ -28,7 +28,7 @@ def stages(p: dict[str, Any]) -> dict[str, int]:
 async def test_empty_edition() -> None:
     edition = await make_edition()
     p = await pipeline(await admin_for(edition), edition)
-    assert stages(p) == {"LEAD": 0, "OPPORTUNITY": 0, "EXHIBITOR": 0, "LOST": 0}
+    assert stages(p) == {"LEAD": 0, "OPPORTUNITY": 0, "EXHIBITOR": 0, "WON": 0, "LOST": 0}
     assert (p["draft_contracts"], p["booths_for_sale"], p["booths_held"], p["money"]) == (
         0,
         0,
@@ -55,7 +55,7 @@ async def test_counts_and_money(storage: MemoryStorage) -> None:
     await review(admin, lead_id, rejected, "REJECTED", notes="Bounced")
 
     p = await pipeline(admin, edition)
-    assert stages(p) == {"LEAD": 1, "OPPORTUNITY": 0, "EXHIBITOR": 2, "LOST": 1}
+    assert stages(p) == {"LEAD": 1, "OPPORTUNITY": 0, "EXHIBITOR": 2, "WON": 0, "LOST": 1}
     assert (p["draft_contracts"], p["booths_for_sale"], p["booths_held"]) == (1, 3, 2)
     assert p["money"] == [
         {

@@ -5,14 +5,17 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
-Exhibitors menu and returning exhibitors (2026-11-26).
+Closed leads and returning exhibitors (2026-11-26).
 
-- **Exhibitors menu group**: converted leads move from Exhibitor Leads (list and board now show
-  Lead, Opportunity, and Lost) to the new **Exhibitors** page, with Orders and Order Forms. The
-  old group is now **Sales**: Exhibitor Leads, Booths, Quotation Settings.
-- **Copy Exhibitors**: pick another edition and copy its companies into the chosen edition as new
-  leads (`POST /exhibitor-leads/copy`). Only the company and contact go across; an email already in
-  the edition is skipped. The lead owner stays when they can still own leads there.
+- **Won stage**: an exhibitor can be marked **Won** once it took part (final, like Lost; both can
+  be reopened). A Won lead keeps its booth, contract, payments, orders, and portal access.
+  Migration 0043 widens the stage checks on `exhibitor_leads`.
+- **Closed Leads** (new menu): Won and Lost leads. Exhibitor Leads, its list and board, shows the
+  open stages: Lead, Opportunity, Exhibitor.
+- **Copy Leads** (new menu): copy every lead of another edition into the chosen one, all as new
+  Lead, so last year's companies can be invited again (`POST /exhibitor-leads/copy`; without
+  `lead_ids` it copies all). Only the company and contact go across; an email already in the
+  edition is skipped. The lead owner stays when they can still own leads there.
 - **Convert always gives a link**: an email that already has a portal account from another edition
   now gets a password reset link instead of none.
 - **Past order forms hidden in the portal**: once an exhibitor is in a later edition of the same

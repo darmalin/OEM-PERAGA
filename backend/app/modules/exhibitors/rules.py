@@ -8,6 +8,9 @@ class SalesStage(StrEnum):
     LEAD = "LEAD"
     OPPORTUNITY = "OPPORTUNITY"
     EXHIBITOR = "EXHIBITOR"  # converted: has a booth and a portal account
+    # Final, set by hand once the exhibitor took part (owner request 2026-11-26). Keeps the
+    # booth, portal account, contract, and orders of an exhibitor.
+    WON = "WON"
     LOST = "LOST"
 
 
@@ -70,12 +73,15 @@ class PaymentState(StrEnum):
 STAGE_TRANSITIONS: dict[SalesStage, frozenset[SalesStage]] = {
     SalesStage.LEAD: frozenset({SalesStage.OPPORTUNITY, SalesStage.LOST}),
     SalesStage.OPPORTUNITY: frozenset({SalesStage.LEAD, SalesStage.EXHIBITOR, SalesStage.LOST}),
-    SalesStage.EXHIBITOR: frozenset(),
+    SalesStage.EXHIBITOR: frozenset({SalesStage.WON}),
+    SalesStage.WON: frozenset({SalesStage.EXHIBITOR}),  # reopen
     SalesStage.LOST: frozenset({SalesStage.LEAD}),  # reopen
 }
 
+# Converted: a booth, a portal account, a contract. WON is still an exhibitor.
+EXHIBITOR_STAGES = frozenset({SalesStage.EXHIBITOR, SalesStage.WON})
 # A booth is held only while the lead is being sold to or has converted.
-BOOTH_STAGES = frozenset({SalesStage.OPPORTUNITY, SalesStage.EXHIBITOR})
+BOOTH_STAGES = frozenset({SalesStage.OPPORTUNITY}) | EXHIBITOR_STAGES
 
 
 def can_move(current: SalesStage, target: SalesStage) -> bool:

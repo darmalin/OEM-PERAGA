@@ -8,17 +8,24 @@ export type Payment = Schemas["PaymentOut"];
 export type Payments = Schemas["PaymentsOut"];
 export type SalesStage = ExhibitorLead["stage"];
 
-/** Board and filter order; LOST last. */
-export const STAGES = ["LEAD", "OPPORTUNITY", "EXHIBITOR", "LOST"] as const;
+/** Filter order; the final stages last. */
+export const STAGES = ["LEAD", "OPPORTUNITY", "EXHIBITOR", "WON", "LOST"] as const;
 
-/** Exhibitor Leads shows these; a converted lead (EXHIBITOR) is under the Exhibitors menu. */
-export const LEAD_STAGES = ["LEAD", "OPPORTUNITY", "LOST"] as const;
+/** Exhibitor Leads and its board show the open stages; Closed Leads the final ones. */
+export const LEAD_STAGES = ["LEAD", "OPPORTUNITY", "EXHIBITOR"] as const;
+export const CLOSED_STAGES = ["WON", "LOST"] as const;
 
-/** Moves a person can make from each stage (exhibitors/rules.py STAGE_TRANSITIONS). EXHIBITOR is reached by Convert only. */
-export const STAGE_MOVES: Record<string, ("LEAD" | "OPPORTUNITY" | "LOST")[]> = {
+/** Converted: a booth, a contract, a portal account, orders. WON is still an exhibitor. */
+export const isExhibitor = (stage: string | undefined) => stage === "EXHIBITOR" || stage === "WON";
+export const isClosed = (stage: string | undefined) => stage === "WON" || stage === "LOST";
+
+/** Moves a person can make from each stage (exhibitors/rules.py STAGE_TRANSITIONS). EXHIBITOR is
+ * reached by Convert; the stage page only takes a WON lead back to it. */
+export const STAGE_MOVES: Record<string, ("LEAD" | "OPPORTUNITY" | "EXHIBITOR" | "WON" | "LOST")[]> = {
   LEAD: ["OPPORTUNITY", "LOST"],
   OPPORTUNITY: ["LEAD", "LOST"],
-  EXHIBITOR: [],
+  EXHIBITOR: ["WON"],
+  WON: ["EXHIBITOR"],
   LOST: ["LEAD"],
 };
 

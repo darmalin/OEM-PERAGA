@@ -24,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base, Timestamps, UUIDPk, Versioned
 from app.modules.exhibitors.rules import (
     BOOTH_STAGES,
+    EXHIBITOR_STAGES,
     ContractStatus,
     PaymentMethod,
     PaymentStatus,
@@ -144,9 +145,13 @@ class ExhibitorLead(UUIDPk, Timestamps, Versioned, Base):
         CheckConstraint(
             f"booth_id IS NULL OR {_in('stage', BOOTH_STAGES)}", name="booth_only_when_selling"
         ),
-        CheckConstraint("stage <> 'EXHIBITOR' OR booth_id IS NOT NULL", name="exhibitor_has_booth"),
         CheckConstraint(
-            "stage <> 'EXHIBITOR' OR exhibitor_account_id IS NOT NULL", name="exhibitor_has_account"
+            f"NOT ({_in('stage', EXHIBITOR_STAGES)}) OR booth_id IS NOT NULL",
+            name="exhibitor_has_booth",
+        ),
+        CheckConstraint(
+            f"NOT ({_in('stage', EXHIBITOR_STAGES)}) OR exhibitor_account_id IS NOT NULL",
+            name="exhibitor_has_account",
         ),
         # One portal account exhibits once per edition.
         Index(

@@ -16,7 +16,7 @@ import { FormActions, Page, PageHead, Panel } from "@/ui/page";
 import { EmptyState, ErrorState, FormSkeleton } from "@/ui/states";
 
 export const Route = createFileRoute("/app/exhibitor-leads/$leadId/stage")({
-  validateSearch: z.object({ to: z.enum(["LEAD", "OPPORTUNITY", "LOST"]) }),
+  validateSearch: z.object({ to: z.enum(["LEAD", "OPPORTUNITY", "EXHIBITOR", "WON", "LOST"]) }),
   component: ChangeStage,
 });
 
@@ -24,6 +24,8 @@ const NOTES: Record<string, string> = {
   OPPORTUNITY: "The lead is qualified. You can then choose a booth for it and convert it to an exhibitor.",
   LEAD: "The lead goes back to Lead. A booth it holds is released.",
   LOST: "The lead is closed as lost and its booth, if any, is released. It can be reopened later.",
+  WON: "The exhibitor is closed as won and moves to Closed Leads. Its booth, contract, payments, orders, and portal access stay. It can be reopened later.",
+  EXHIBITOR: "The lead goes back to Exhibitor and shows in Exhibitor Leads again.",
 };
 
 function ChangeStage() {
@@ -54,7 +56,8 @@ function ChangeStage() {
     }
   });
 
-  const title = to === "LEAD" && lead.data?.stage === "LOST" ? "Reopen Lead" : `Move to ${label("sales_stage", to)}`;
+  const reopen = (to === "LEAD" && lead.data?.stage === "LOST") || (to === "EXHIBITOR" && lead.data?.stage === "WON");
+  const title = reopen ? "Reopen Lead" : `Move to ${label("sales_stage", to)}`;
   return (
     <Page className="max-w-[800px]">
       <PageHead title={title} back={back} />

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { ExhibitorLead } from "@/features/exhibitors/queries";
+import { type ExhibitorLead, isExhibitor } from "@/features/exhibitors/queries";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { Indicator } from "@/ui/indicator";
 import { PanelHeader } from "@/ui/page";
@@ -12,8 +12,8 @@ import { leadOrdersQuery, PROGRESS, type StaffOrderRow } from "./queries";
 
 /** Order forms of one exhibitor: progress on each published form, then the orders sent. */
 export function LeadOrdersTab({ lead, timezone }: { lead: ExhibitorLead; timezone?: string | undefined }) {
-  const q = useQuery({ ...leadOrdersQuery(lead.id), enabled: lead.stage === "EXHIBITOR" });
-  if (lead.stage !== "EXHIBITOR") {
+  const q = useQuery({ ...leadOrdersQuery(lead.id), enabled: isExhibitor(lead.stage) });
+  if (!isExhibitor(lead.stage)) {
     return <EmptyState title="Order forms open in the portal once the lead is converted to an exhibitor." />;
   }
   if (q.isPending) return <TableSkeleton rows={4} label="Loading orders" />;

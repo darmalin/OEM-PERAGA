@@ -325,9 +325,7 @@ async def is_team_agent(session: AsyncSession, user_id: uuid.UUID) -> bool:
     )
 
 
-async def active_user_ids_by_email(
-    session: AsyncSession, emails: set[str]
-) -> dict[str, uuid.UUID]:
+async def active_user_ids_by_email(session: AsyncSession, emails: set[str]) -> dict[str, uuid.UUID]:
     rows = await session.execute(
         select(User.email, User.id).where(User.email.in_(emails), User.is_active.is_(True))
     )

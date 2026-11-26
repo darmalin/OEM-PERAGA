@@ -11,7 +11,8 @@ describe("exhibitor board moves", () => {
       { to: "LOST", kind: "stage-page" },
     ]);
     expect(boardMoves({ stage: "LOST", booth_id: null }, all)).toEqual([{ to: "LEAD", kind: "direct" }]);
-    expect(boardMoves({ stage: "EXHIBITOR", booth_id: "b" }, all)).toEqual([]);
+    // Won is final: it asks first, then leaves the board for Closed Leads.
+    expect(boardMoves({ stage: "EXHIBITOR", booth_id: "b" }, all)).toEqual([{ to: "WON", kind: "stage-page" }]);
   });
 
   it("asks before releasing a booth and converts through its page", () => {

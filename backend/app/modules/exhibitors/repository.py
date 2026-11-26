@@ -18,6 +18,7 @@ from app.modules.exhibitors.models import (
     ExhibitorLead,
     ExhibitorPayment,
 )
+from app.modules.exhibitors.rules import EXHIBITOR_STAGES
 from app.modules.exhibitors.schemas import BoothListParams, ExhibitorLeadListParams
 from app.modules.identity.models import User, UserTeamMembership
 
@@ -78,11 +79,13 @@ async def list_leads(
 
 
 async def leads_by_ids(
-    session: AsyncSession, scope: Scope, lead_ids: Sequence[uuid.UUID]
+    session: AsyncSession, scope: Scope, lead_ids: Sequence[uuid.UUID] | None
 ) -> Sequence[ExhibitorLead]:
+    """The leads with these ids in the scope; None means every lead in the scope."""
+    ids = true() if lead_ids is None else ExhibitorLead.id.in_(lead_ids)
     stmt = (
         select(ExhibitorLead)
-        .where(scope_clause(scope), ExhibitorLead.id.in_(lead_ids))
+        .where(scope_clause(scope), ids)
         .order_by(ExhibitorLead.company_name, ExhibitorLead.id)
     )
     return (await session.scalars(stmt)).all()
@@ -250,7 +253,7 @@ async def is_past_edition(session: AsyncSession, lead: ExhibitorLead) -> bool:
         .join(Edition, Edition.id == ExhibitorLead.edition_id)
         .where(
             ExhibitorLead.exhibitor_account_id == lead.exhibitor_account_id,
-            ExhibitorLead.stage == "EXHIBITOR",
+            ExhibitorLead.stage.in_(EXHIBITOR_STAGES),
             Edition.exhibition_id == edition.exhibition_id,
             Edition.start_date > edition.start_date,
         )
@@ -269,7 +272,7 @@ async def account_exhibitors(
         .outerjoin(ExhibitorContract, ExhibitorContract.exhibitor_lead_id == ExhibitorLead.id)
         .where(
             ExhibitorLead.exhibitor_account_id == account_id,
-            ExhibitorLead.stage == "EXHIBITOR",
+            ExhibitorLead.stage.in_(EXHIBITOR_STAGES),
         )
         .order_by(ExhibitorLead.converted_at.desc())
     )
@@ -284,7 +287,7 @@ async def portal_lead(
         select(ExhibitorLead).where(
             ExhibitorLead.id == lead_id,
             ExhibitorLead.exhibitor_account_id == account_id,
-            ExhibitorLead.stage == "EXHIBITOR",
+            ExhibitorLead.stage.in_(EXHIBITOR_STAGES),
         )
     )
 

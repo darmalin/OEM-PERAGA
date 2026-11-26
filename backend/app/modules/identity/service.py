@@ -916,9 +916,7 @@ async def create_superuser(
     return user
 
 
-async def active_user_ids_by_email(
-    session: AsyncSession, emails: list[str]
-) -> set[uuid.UUID]:
+async def active_user_ids_by_email(session: AsyncSession, emails: list[str]) -> set[uuid.UUID]:
     normalized = {normalize_email(email) for email in emails}
     if not normalized:
         return set()

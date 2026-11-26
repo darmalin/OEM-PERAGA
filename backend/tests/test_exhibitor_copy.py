@@ -1,5 +1,5 @@
-"""Copying exhibitor leads to another edition, and a past edition's order forms in the portal
-(owner request 2026-11-26)."""
+"""Copying exhibitor leads to another edition, the WON stage, and a past edition's order forms in
+the portal (owner request 2026-11-26)."""
 
 import uuid
 
@@ -10,23 +10,64 @@ from app.core.db import get_sessionmaker
 from app.modules.exhibitions.models import Edition
 from app.modules.exhibitors.models import ExhibitorLead
 from tests.factories import RoleGrant, actor, make_edition
-from tests.test_exhibitor_leads import admin_for, create
+from tests.test_exhibitor_leads import admin_for, create, move
 from tests.test_exhibitor_portal import PORTAL, accept, exhibitor, token_of
 
 LEADS = "/api/v1/exhibitor-leads"
 
 
 async def copy(
-    client: AsyncClient, source: Edition, target: Edition, lead_ids: list[str]
+    client: AsyncClient, source: Edition, target: Edition, lead_ids: list[str] | None
 ) -> Response:
+    body = {"source_edition_id": str(source.id), "edition_id": str(target.id)}
     return await client.post(
-        f"{LEADS}/copy",
-        json={
-            "source_edition_id": str(source.id),
-            "edition_id": str(target.id),
-            "lead_ids": lead_ids,
-        },
+        f"{LEADS}/copy", json=body if lead_ids is None else body | {"lead_ids": lead_ids}
     )
+
+
+async def test_copy_all_leads_starts_them_again() -> None:
+    last_year = await make_edition(exhibition_code="ALL", year=2027)
+    this_year = await make_edition(exhibition_code="ALL", year=2028)
+    _, admin = await actor(RoleGrant("SUPER_ADMIN"))
+    converted = await exhibitor(admin, last_year)
+    won = (await move(admin, converted["lead"], "WON")).json()
+    lost = (await create(admin, last_year, email="lost-001@example.test")).json()
+    await move(admin, lost, "LOST", lost_reason="No budget this year")
+    await create(admin, last_year, email="new-001@example.test")
+
+    r = await copy(admin, last_year, this_year, None)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"copied": 3, "skipped": []}
+    async with get_sessionmaker()() as session:
+        stages = (
+            await session.scalars(
+                select(ExhibitorLead.stage).where(ExhibitorLead.edition_id == this_year.id)
+            )
+        ).all()
+    assert sorted(stages) == ["LEAD", "LEAD", "LEAD"]
+    assert won["stage"] == "WON"
+
+
+async def test_won_is_final_and_still_an_exhibitor() -> None:
+    edition = await make_edition()
+    _, admin = await actor(RoleGrant("SUPER_ADMIN"))
+    converted = await exhibitor(admin, edition)
+    portal, _ = await accept(token_of(converted["invitation"]))
+
+    won = await move(admin, converted["lead"], "WON")
+    assert won.status_code == 200, won.text
+    assert (won.json()["stage"], won.json()["booth_code"]) == ("WON", "A01")
+    me = (await portal.get(f"{PORTAL}/auth/me")).json()
+    assert [e["exhibitor_lead_id"] for e in me["exhibitors"]] == [won.json()["id"]]
+
+    back = await move(admin, won.json(), "EXHIBITOR")
+    assert back.json()["stage"] == "EXHIBITOR"
+    # EXHIBITOR is reached by Convert, not by a stage change.
+    lead = (await create(admin, edition, email="opp-001@example.test")).json()
+    lead = (await move(admin, lead, "OPPORTUNITY")).json()
+    r = await move(admin, lead, "EXHIBITOR")
+    assert r.json()["error"]["code"] == "INVALID_STAGE_TRANSITION"
+    assert (await move(admin, lead, "WON")).json()["error"]["code"] == "INVALID_STAGE_TRANSITION"
 
 
 async def test_copy_takes_the_company_not_the_sale() -> None:

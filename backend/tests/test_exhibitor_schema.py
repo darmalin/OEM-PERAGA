@@ -101,7 +101,9 @@ async def test_booth_from_another_edition_rejected() -> None:
         ("LOST", True, False, "booth_only_when_selling"),
         ("EXHIBITOR", False, True, "exhibitor_has_booth"),
         ("EXHIBITOR", True, False, "exhibitor_has_account"),
-        ("WON", False, False, "stage_valid"),
+        ("WON", False, True, "exhibitor_has_booth"),
+        ("WON", True, False, "exhibitor_has_account"),
+        ("CLOSED", False, False, "stage_valid"),
     ],
 )
 async def test_stage_and_booth_consistency(

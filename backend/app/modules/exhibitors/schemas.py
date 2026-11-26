@@ -37,13 +37,13 @@ class ExhibitorLeadCreateIn(ExhibitorLeadFields):
 
 
 class LeadCopyIn(BaseModel):
-    """Leads of another edition to copy into `edition_id` as new leads."""
+    """Leads of another edition to copy into `edition_id` as new leads; no ids copies all."""
 
     model_config = ConfigDict(extra="forbid")
 
     source_edition_id: uuid.UUID
     edition_id: uuid.UUID
-    lead_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    lead_ids: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=500)
 
     @model_validator(mode="after")
     def _two_editions(self) -> "LeadCopyIn":
@@ -71,8 +71,14 @@ class ExhibitorLeadUpdateIn(ExhibitorLeadFields):
 class StageChangeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # EXHIBITOR is reached through the convert step (phase 4), not here.
-    stage: Literal[SalesStage.LEAD, SalesStage.OPPORTUNITY, SalesStage.LOST]
+    # EXHIBITOR is reached through the convert step (phase 4); here only back from WON.
+    stage: Literal[
+        SalesStage.LEAD,
+        SalesStage.OPPORTUNITY,
+        SalesStage.EXHIBITOR,
+        SalesStage.WON,
+        SalesStage.LOST,
+    ]
     lost_reason: str | None = Field(default=None, max_length=2000)
     version: int
 

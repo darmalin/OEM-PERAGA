@@ -33,6 +33,7 @@ from app.modules.exhibitors.models import (
 )
 from app.modules.exhibitors.rules import (
     BOOTH_STAGES,
+    EXHIBITOR_STAGES,
     PROOF_MAX_FILES,
     ContractStatus,
     PaymentState,
@@ -295,15 +296,17 @@ async def create_lead(
 
 
 async def copy_leads(session: AsyncSession, ctx: AuthContext, data: LeadCopyIn) -> LeadCopyOut:
-    """Copy leads of another edition into this one as new leads in stage LEAD, e.g. last year's
-    exhibitors (owner request 2026-11-26). Only the company and contact go across: the booth,
-    quotations, contract, payments, and orders stay with the old edition. The lead owner stays
-    when they can still own leads here. An email already in this edition is skipped."""
+    """Copy leads of another edition into this one as new leads in stage LEAD, whatever their
+    stage there, e.g. to invite last year's companies again (owner request 2026-11-26). No
+    lead_ids copies every lead of that edition the caller can see. Only the company and contact
+    go across: the booth, quotations, contract, payments, and orders stay with the old edition.
+    The lead owner stays when they can still own leads here. An email already in this edition
+    is skipped."""
     target = ctx.scope_for(data.edition_id)
     source = ctx.scope_for(data.source_edition_id, "exhibitor_lead.read")
     await exhibitions_service.ensure_writable(session, data.edition_id)
     leads = await repo.leads_by_ids(session, source, data.lead_ids)
-    if len(leads) != len(set(data.lead_ids)):
+    if data.lead_ids is not None and len(leads) != len(set(data.lead_ids)):
         raise NotFound("Exhibitor lead not found.")
     eligible = {
         u.id
@@ -400,11 +403,14 @@ def _stage_changes(lead: ExhibitorLead, data: StageChangeIn) -> dict[str, Any]:
         raise ValidationFailed(
             f"Cannot move from {lead.stage} to {target}.", code="INVALID_STAGE_TRANSITION"
         )
+    if target is SalesStage.EXHIBITOR and lead.stage != SalesStage.WON:
+        # Only reopening a WON lead; becoming an exhibitor is the convert step.
+        raise ValidationFailed("Convert the lead instead.", code="INVALID_STAGE_TRANSITION")
     changes: dict[str, Any] = {"stage": target, "lost_reason": None}
     if target is SalesStage.OPPORTUNITY:
         changes["qualified_at"] = lead.qualified_at or datetime.now(UTC)
-    else:
-        # A booth is held only by an opportunity; leaving that stage releases it.
+    elif target not in BOOTH_STAGES:
+        # A booth is held only by an opportunity or an exhibitor; leaving them releases it.
         changes |= {"booth_id": None, "booth_assigned_at": None, "booth_price": None}
     if target is SalesStage.LOST:
         reason = clean_text(data.lost_reason)
@@ -417,7 +423,8 @@ def _stage_changes(lead: ExhibitorLead, data: StageChangeIn) -> dict[str, Any]:
 async def change_stage(
     session: AsyncSession, ctx: AuthContext, lead_id: uuid.UUID, data: StageChangeIn
 ) -> ExhibitorLeadOut:
-    """Move a lead between LEAD, OPPORTUNITY and LOST (rules.STAGE_TRANSITIONS)."""
+    """Move a lead between LEAD, OPPORTUNITY and LOST, or an exhibitor to WON and back
+    (rules.STAGE_TRANSITIONS)."""
     scope = await _scope_for_lead(session, ctx, lead_id)
     lead = await _get(session, scope, lead_id, for_update=True)
     check_version(lead.version, data.version)
@@ -455,7 +462,7 @@ async def assign_booth(
         raise ValidationFailed(
             "Only an opportunity can hold a booth.", code="BOOTH_NEEDS_OPPORTUNITY"
         )
-    if target is None and data.new_booth is None and lead.stage == SalesStage.EXHIBITOR:
+    if target is None and data.new_booth is None and lead.stage in EXHIBITOR_STAGES:
         raise ValidationFailed("An exhibitor keeps a booth; move it instead.")
     contract = await repo.get_contract(session, lead.id, for_update=True)
     if contract is not None and contract.status == ContractStatus.SIGNED:

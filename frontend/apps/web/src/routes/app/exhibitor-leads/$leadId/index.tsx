@@ -11,7 +11,7 @@ import { PaymentsTab } from "@/features/exhibitors/payments-tab";
 import { LeadOrdersTab } from "@/features/order-forms/lead-orders-tab";
 import { QuotationsTab } from "@/features/quotations/quotations-tab";
 import { PortalAccountPanel } from "@/features/exhibitors/portal-account-panel";
-import { contractQuery, type ExhibitorLead, exhibitorLeadQuery, leadOwnersQuery, STAGE_MOVES } from "@/features/exhibitors/queries";
+import { contractQuery, type ExhibitorLead, exhibitorLeadQuery, isClosed, isExhibitor, leadOwnersQuery, STAGE_MOVES } from "@/features/exhibitors/queries";
 import { can, useMe } from "@/lib/auth";
 import { useEditionById } from "@/lib/edition";
 import { handleFormError } from "@/lib/forms";
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/app/exhibitor-leads/$leadId/")({
 });
 
 const BACK = { to: "/app/exhibitor-leads", label: "Exhibitor Leads" };
-const EXHIBITORS = { to: "/app/exhibitors", label: "Exhibitors" };
+const CLOSED = { to: "/app/exhibitor-leads/closed", label: "Closed Leads" };
 
 function ExhibitorLeadDetail() {
   const { leadId } = Route.useParams();
@@ -46,7 +46,7 @@ function ExhibitorLeadDetail() {
   const lead = useQuery(exhibitorLeadQuery(leadId));
   const edition = useEditionById(lead.data?.edition_id);
   // A signed contract freezes the booth (exhibitors/service.py assign_booth).
-  const contract = useQuery({ ...contractQuery(leadId), enabled: lead.data?.stage === "EXHIBITOR" });
+  const contract = useQuery({ ...contractQuery(leadId), enabled: isExhibitor(lead.data?.stage) });
   const tz = edition?.timezone;
 
   if (lead.isPending) {
@@ -56,12 +56,12 @@ function ExhibitorLeadDetail() {
     return <Page><PageHead title="Exhibitor lead" back={BACK} /><Panel><ErrorState error={lead.error} onRetry={() => void lead.refetch()} /></Panel></Page>;
   }
   const l = lead.data;
-  const exhibitor = l.stage === "EXHIBITOR";
+  const exhibitor = isExhibitor(l.stage);
 
   return (
     <Page>
       <PageHead
-        back={exhibitor ? EXHIBITORS : BACK}
+        back={isClosed(l.stage) ? CLOSED : BACK}
         title={l.company_name}
         meta={`${l.contact_name} · ${edition?.code ?? ""} · created ${relative(l.created_at)}`}
         indicators={<Indicator value={l.stage} group="sales_stage" />}
@@ -181,7 +181,7 @@ function StagePanel({ lead, timezone }: { lead: ExhibitorLead; timezone?: string
             {moves.map((to) => (
               <Button key={to} asChild size="sm" variant={to === "LOST" ? "danger" : "secondary"}>
                 <Link to="/app/exhibitor-leads/$leadId/stage" params={{ leadId: lead.id }} search={{ to }}>
-                  {to === "LEAD" && lead.stage === "LOST" ? "Reopen" : to === "LEAD" ? "Back to Lead" : `Mark ${label("sales_stage", to)}`}
+                  {(to === "LEAD" && lead.stage === "LOST") || (to === "EXHIBITOR" && lead.stage === "WON") ? "Reopen" : to === "LEAD" ? "Back to Lead" : `Mark ${label("sales_stage", to)}`}
                 </Link>
               </Button>
             ))}

@@ -6298,7 +6298,7 @@ export interface components {
         };
         /**
          * LeadCopyIn
-         * @description Leads of another edition to copy into `edition_id` as new leads.
+         * @description Leads of another edition to copy into `edition_id` as new leads; no ids copies all.
          */
         LeadCopyIn: {
             /**
@@ -6312,7 +6312,7 @@ export interface components {
              */
             edition_id: string;
             /** Lead Ids */
-            lead_ids: string[];
+            lead_ids?: string[] | null;
         };
         /** LeadCopyOut */
         LeadCopyOut: {
@@ -8686,7 +8686,7 @@ export interface components {
          * SalesStage
          * @enum {string}
          */
-        SalesStage: "LEAD" | "OPPORTUNITY" | "EXHIBITOR" | "LOST";
+        SalesStage: "LEAD" | "OPPORTUNITY" | "EXHIBITOR" | "WON" | "LOST";
         /**
          * ScanIn
          * @description Online scan. The device hashes the QR token, so the raw token never leaves it.
@@ -9036,7 +9036,7 @@ export interface components {
              * Stage
              * @enum {string}
              */
-            stage: "LEAD" | "OPPORTUNITY" | "LOST";
+            stage: "LEAD" | "OPPORTUNITY" | "EXHIBITOR" | "WON" | "LOST";
             /** Lost Reason */
             lost_reason?: string | null;
             /** Version */

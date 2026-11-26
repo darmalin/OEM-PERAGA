@@ -102,7 +102,7 @@ const LABELS: Record<string, Record<string, string>> = {
     multi_select: "Multi Select",
     checkbox: "Checkbox",
   },
-  sales_stage: { LEAD: "Lead", OPPORTUNITY: "Opportunity", EXHIBITOR: "Exhibitor", LOST: "Lost" },
+  sales_stage: { LEAD: "Lead", OPPORTUNITY: "Opportunity", EXHIBITOR: "Exhibitor", WON: "Won", LOST: "Lost" },
   contract_status: { DRAFT: "Draft", SIGNED: "Signed" },
   quotation_status: { ISSUED: "Issued", SUPERSEDED: "Superseded", ACCEPTED: "Accepted", CANCELLED: "Cancelled" },
   stand_type: { RAW: "Raw Space", SHELL: "Shell Scheme" },
