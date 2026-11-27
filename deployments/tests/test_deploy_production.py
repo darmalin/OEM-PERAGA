@@ -38,8 +38,10 @@ elif a[0]=='compose':
  elif op=='ps': print('existing-container')
  elif op=='build' and fail=='build': sys.exit(19)
  elif op=='run':
-  if fail=='migration': sys.exit(20)
-  print('buckets ready')
+  if 'python' in c or 'heads' in c:
+   if fail=='image': sys.exit(22)
+  elif fail=='migration': sys.exit(20)
+  else: print('buckets ready')
  elif op=='exec':
   if 'postgres' in c and 'sh' in c:
    if fail=='backup': sys.exit(21)
@@ -154,9 +156,24 @@ class DeployProductionTests(unittest.TestCase):
         calls = self.commands()
         build = next(i for i,c in enumerate(calls) if 'build' in c)
         stop = next(i for i,c in enumerate(calls) if 'stop' in c)
-        migrate = next(i for i,c in enumerate(calls) if 'run' in c and 'migrate' in c)
-        self.assertLess(build, stop)
+        # The migration is the run that ends with the service name; the image checks add a command.
+        migrate = next(i for i,c in enumerate(calls) if 'run' in c and c[-1] == 'migrate')
+        smoke = next(i for i,c in enumerate(calls) if 'run' in c and 'python' in c)
+        self.assertTrue(any('run' in c and 'heads' in c for c in calls))
+        self.assertLess(build, smoke)
+        self.assertLess(smoke, stop)
         self.assertLess(stop, migrate)
+        # Readable by the image's non-root user despite the script's umask 077.
+        self.assertEqual((self.prod / 'app.txt').stat().st_mode & 0o777, 0o644)
+
+    def test_broken_image_stops_before_any_downtime(self):
+        self.change()
+        result = self.run_deploy(fail='image')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git(self.prod, 'rev-parse', 'HEAD').strip(), self.old)
+        self.assertFalse(any('stop' in c for c in self.commands()))
+        self.assertFalse(any('run' in c and c[-1] == 'migrate' for c in self.commands()))
+        self.assertEqual((self.prod / 'app.txt').stat().st_mode & 0o777, 0o644)
 
     def test_build_failure_restores_previous_checkout_without_downtime(self):
         self.change()
@@ -170,7 +187,7 @@ class DeployProductionTests(unittest.TestCase):
         result = self.run_deploy(fail='backup')
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.git(self.prod, 'rev-parse', 'HEAD').strip(), self.old)
-        self.assertFalse(any('run' in c and 'migrate' in c for c in self.commands()))
+        self.assertFalse(any('run' in c and c[-1] == 'migrate' for c in self.commands()))
         self.assertTrue(any(any('rollback.compose.json' in a for a in c) and 'up' in c for c in self.commands()))
 
     def test_migration_failure_stops_writers_without_restoring_database(self):

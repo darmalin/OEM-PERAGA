@@ -103,7 +103,7 @@ failure() {
     echo "Migration may have changed the schema. Writers are stopped; no database restore was attempted."
     echo "Inspect migration.log and backups before recovery. Previous commit: $PREVIOUS"
   else
-    if (( CHECKED_OUT )); then git -C "$PROD_DIR" checkout --detach "$PREVIOUS"; fi
+    if (( CHECKED_OUT )); then (umask 022; git -C "$PROD_DIR" checkout --detach "$PREVIOUS"); fi
     if (( STOPPED )); then
       dc -f "$RELEASE_DIR/rollback.compose.json" up -d --no-deps --no-build api worker beat nginx
     fi
@@ -139,9 +139,16 @@ with open(release+"/rollback.compose.json","w") as f:
 PY
 log "Checking out the exact release and building images while production remains online."
 git -C "$PROD_DIR" fetch "$STAGING_DIR" "refs/tags/$TAG:refs/tags/$TAG"
-git -C "$PROD_DIR" checkout --detach "$TAG"
+# Source files must stay readable by the image's non-root user: the script's umask 077 is for
+# backups only. Under it, the 2026-11-27 release built images that could not read config.py.
+(umask 022; git -C "$PROD_DIR" checkout --detach "$TAG")
 CHECKED_OUT=1
 dc build api worker beat migrate nginx
+# Load the application from the new image while production still runs; a broken image stops the
+# release here, before any downtime.
+log "Checking that the new image loads the application."
+dc run --rm --no-deps -T migrate python -c "import app.main"
+dc run --rm --no-deps -T migrate alembic heads
 log "Stopping application writers and making the final production backup."
 STOPPED=1
 dc stop -t 60 beat worker api
