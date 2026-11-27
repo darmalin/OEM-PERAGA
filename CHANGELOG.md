@@ -5,6 +5,13 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Module switch (2026-11-27).
+
+- `EMS_DISABLED_MODULES` (comma-separated: `exhibitors`, `email_marketing`) switches a module off
+  on one server: its permissions are held by nobody there, so its menus, the Overview exhibitor
+  panel, and its API (403) disappear while the code and data stay. An unknown name stops the API
+  at start. Production uses `exhibitors` to ship Email Marketing before the exhibitor features.
+
 Email marketing opens, clicks and bounces (2026-11-26).
 
 - Campaign Reporting shows **Opened** (estimate, from an image), **Clicked** (exact, through a

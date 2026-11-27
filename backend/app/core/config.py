@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     order_alert_email: str = ""
     # Email marketing bounces are read from each campaign SMTP account's mailbox over IMAP (SSL),
     # on the same host and login as its SMTP (cPanel). False stops reading.
+    # Modules switched off on this server, comma-separated: "exhibitors", "email_marketing".
+    # Their permissions are held by nobody here, so menus, pages, and API disappear; the code and
+    # data stay. Empty: everything on.
+    disabled_modules: str = ""
     marketing_bounce_check: bool = True
     marketing_bounce_imap_port: int = 993
     campaign_submissions_per_ip_per_hour: int = 20

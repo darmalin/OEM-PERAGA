@@ -56,6 +56,29 @@ PERMISSIONS: dict[str, str] = {
     "exhibitor_order.review": "Approve, return, or cancel exhibitor orders and price extra items",
 }
 
+# Modules a server can switch off with EMS_DISABLED_MODULES: nobody holds their permissions there,
+# so their menus, pages, and API are gone while the code and data stay (owner request
+# 2026-11-27: production gets Email Marketing before the exhibitor features).
+MODULE_PERMISSIONS: dict[str, frozenset[str]] = {
+    "exhibitors": frozenset(
+        p
+        for p in PERMISSIONS
+        if p.startswith(("exhibitor_", "exhibitor.", "order_form.")) or p == "booth.manage"
+    ),
+    "email_marketing": frozenset(p for p in PERMISSIONS if p.startswith("email_marketing.")),
+}
+
+
+def disabled_permissions(modules: str) -> frozenset[str]:
+    """Permissions of the comma-separated module names; an unknown name is an error, so a typo
+    never leaves a module on by mistake."""
+    names = [m.strip() for m in modules.split(",") if m.strip()]
+    unknown = [m for m in names if m not in MODULE_PERMISSIONS]
+    if unknown:
+        raise ValueError(f"Unknown module in EMS_DISABLED_MODULES: {', '.join(unknown)}")
+    return frozenset().union(*(MODULE_PERMISSIONS[m] for m in names))
+
+
 _TM_MANAGER = [
     "exhibition.read",
     "edition.read",

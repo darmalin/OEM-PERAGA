@@ -12,6 +12,7 @@ from app.modules.email_marketing import router as email_marketing
 from app.modules.exhibitions import router as exhibitions
 from app.modules.exhibitors import router as exhibitors
 from app.modules.identity import router as identity
+from app.modules.identity.rules import disabled_permissions
 from app.modules.importexport import router as importexport
 from app.modules.mail import router as mail
 from app.modules.orders import router as orders
@@ -57,6 +58,8 @@ def build_api_router() -> APIRouter:
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
+    # A misspelled module fails here, at start, rather than on every sign-in.
+    disabled_permissions(settings.disabled_modules)
     app = FastAPI(
         title="EMS Visitor CRM",
         version="1.0.0",

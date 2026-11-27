@@ -35,7 +35,13 @@ from app.modules.identity.models import (
     UserRoleAssignment,
     UserTeamMembership,
 )
-from app.modules.identity.rules import PERMISSIONS, ScopeType, normalize_email, password_problems
+from app.modules.identity.rules import (
+    PERMISSIONS,
+    ScopeType,
+    disabled_permissions,
+    normalize_email,
+    password_problems,
+)
 from app.modules.identity.schemas import (
     EditionBrief,
     EditionTeamOut,
@@ -90,8 +96,10 @@ async def load_principal(
     perms: dict[uuid.UUID, set[str]] = defaultdict(set)
     assignments: dict[uuid.UUID, UserRoleAssignment] = {}
     role_codes: dict[uuid.UUID, str] = {}
+    off = disabled_permissions(get_settings().disabled_modules)
     for assignment, role_code, perm_code in await repo.grant_rows(session, user_id):
-        perms[assignment.id].add(perm_code)
+        if perm_code not in off:
+            perms[assignment.id].add(perm_code)
         assignments[assignment.id] = assignment
         role_codes[assignment.id] = role_code
     grants = [
