@@ -128,29 +128,27 @@
 .brand-nav > div > p {
   color: #afcdbb;
 }
-/* Group titles open and close their group (owner request 2026-11-26). */
-.brand-nav > div > button {
-  color: #cfe5d8;
-  font-weight: 600;
-}
-.brand-nav > div > button:hover {
-  color: #ffffff;
-}
-.brand-nav .nav-group-dot {
-  background: #b1ebcb;
-}
+/* Groups are rows that open and close (owner request 2026-11-26), drawn as a tree with a guide
+   line under each open group (owner request 2026-12-01). */
+.brand-nav > div > button,
 .brand-nav ul a {
   color: #d6e8de;
   transition: background-color 150ms, color 150ms;
 }
+.brand-nav > div > button:hover,
 .brand-nav ul a:hover {
   background: #155b40;
   color: #ffffff;
 }
+.brand-nav .nav-tree {
+  border-color: rgb(255 255 255 / 0.2);
+}
+.brand-nav .nav-group-dot {
+  background: #b1ebcb;
+}
 .brand-nav ul a[aria-current="page"] {
   background: #e8f4ed;
   color: #084c30;
-  box-shadow: inset 3px 0 var(--brand-red);
   font-weight: 600;
 }
 .brand-panel-switch {

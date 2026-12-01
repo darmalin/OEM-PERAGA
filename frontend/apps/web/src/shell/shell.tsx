@@ -74,7 +74,7 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
     });
   };
   return (
-    <nav aria-label={`${panel.label} navigation`} className="brand-nav flex h-full flex-col gap-1 overflow-y-auto px-3 py-4">
+    <nav aria-label={`${panel.label} navigation`} className="brand-nav flex h-full flex-col gap-0.5 overflow-y-auto px-3 py-4">
       {panels.length > 1 ? (
         <div className="brand-panel-switch mb-3 grid grid-flow-col gap-1 rounded-[8px] bg-input p-1" role="group" aria-label="Panel">
           {panels.map((p) => (
@@ -97,16 +97,19 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
         const holdsCurrent = g.items.some((i) => i.to === current);
         const open = !g.label || isOpen(g.label, holdsCurrent);
         const listId = `nav-${panel.id}-${g.label.toLowerCase().replace(/\W+/g, "-")}`;
+        // Menu as a tree (owner request 2026-12-01): a group is a row with its icon and a chevron,
+        // its pages indented under a guide line, without icons. Ungrouped pages are rows of their own.
         return (
-          <div key={g.label || "top"} className="mb-1">
+          <div key={g.label || "top"}>
             {g.label ? (
               <button
                 type="button"
                 onClick={() => toggle(g.label, open, holdsCurrent)}
                 aria-expanded={open}
                 aria-controls={listId}
-                className="flex w-full items-center gap-1 rounded-[6px] px-2 pt-2 pb-1 text-left text-[12px] font-medium text-label hover:text-ink pointer-coarse:h-10"
+                className="flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2 text-left text-[13px] pointer-coarse:h-11"
               >
+                {g.icon ? <g.icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden /> : null}
                 <span className="flex-1">{g.label}</span>
                 {/* A closed group still shows that the open page is inside it. */}
                 {!open && holdsCurrent ? (
@@ -115,11 +118,11 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
                     <span className="sr-only">(current page)</span>
                   </>
                 ) : null}
-                <ChevronRight className={cn("size-3.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
+                <ChevronRight className={cn("size-4 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
               </button>
             ) : null}
             {open ? (
-              <ul id={listId} className="flex flex-col gap-0.5">
+              <ul id={listId} className={cn("flex flex-col gap-0.5", g.label && "nav-tree my-0.5 ml-[15px] border-l pl-2.5")}>
                 {g.items.map((item) => {
                   const active = item.to === current;
                   return (
@@ -130,12 +133,9 @@ export function Sidebar({ panel, panels, onNavigate }: { panel: PanelDef; panels
                         activeOptions={{ exact: item.to !== current || item.to.split("/").length <= 2, includeSearch: false }}
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-[13px] text-muted hover:bg-hover hover:text-ink pointer-coarse:h-11",
-                          active && "bg-bg font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)] hover:bg-bg",
-                        )}
+                        className="flex h-9 items-center gap-2.5 rounded-[8px] px-2 text-[13px] pointer-coarse:h-11"
                       >
-                        <item.icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                        {g.label ? null : <item.icon className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />}
                         {item.label}
                       </Link>
                     </li>

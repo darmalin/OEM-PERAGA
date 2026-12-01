@@ -66,4 +66,10 @@ describe("Sidebar groups", () => {
     // Closed before, but this page is in it: open.
     expect(within(again).getByRole("button", { name: "Visitors" }).getAttribute("aria-expanded")).toBe("true");
   });
+
+  it("opens Exhibitor User, not Exhibitors, on Closed Leads", async () => {
+    const nav = await renderAt("/app/exhibitor-leads/closed");
+    expect(within(nav).getByRole("button", { name: "Exhibitor User" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(nav).getByRole("button", { name: "Exhibitors" }).getAttribute("aria-expanded")).toBe("false");
+  });
 });

@@ -49,6 +49,8 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string;
+  /** Shown on the group's row; items inside a group show none (owner request 2026-12-01). */
+  icon?: LucideIcon;
   items: NavItem[];
   globalPermission?: string;
 }
@@ -75,6 +77,7 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Visitors",
+        icon: Users,
         items: [
           { label: "Visitor Leads", to: "/app/visitor-leads", icon: Users, perms: ["visitor.read"] },
           { label: "Imports", to: "/app/imports", icon: FileUp, perms: ["visitor.import"] },
@@ -83,11 +86,9 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Exhibitors",
+        icon: Handshake,
         items: [
           { label: "Exhibitor Leads", to: "/app/exhibitor-leads", icon: Handshake, perms: ["exhibitor_lead.read"] },
-          // Won and Lost leads, and copying an edition's leads (owner request 2026-11-26).
-          { label: "Closed Leads", to: "/app/exhibitor-leads/closed", icon: Archive, perms: ["exhibitor_lead.read"] },
-          { label: "Copy Leads", to: "/app/exhibitor-leads/copy", icon: CopyPlus, perms: ["exhibitor_lead.create"] },
           { label: "Booths", to: "/app/booths", icon: LayoutGrid, perms: ["booth.manage", "exhibitor_lead.read"] },
           { label: "Orders", to: "/app/exhibitor-orders", icon: PackageCheck, perms: ["exhibitor_lead.read"] },
           { label: "Order Forms", to: "/app/order-forms", icon: ClipboardPen, perms: ["order_form.manage"] },
@@ -95,7 +96,18 @@ export const PANELS: PanelDef[] = [
         ],
       },
       {
+        // Won and Lost leads, and copying an edition's leads (owner request 2026-11-26),
+        // in their own group (owner request 2026-11-27).
+        label: "Exhibitor User",
+        icon: Archive,
+        items: [
+          { label: "Closed Leads", to: "/app/exhibitor-leads/closed", icon: Archive, perms: ["exhibitor_lead.read"] },
+          { label: "Copy Leads", to: "/app/exhibitor-leads/copy", icon: CopyPlus, perms: ["exhibitor_lead.create"] },
+        ],
+      },
+      {
         label: "Marketing",
+        icon: Megaphone,
         items: [
           { label: "Form", to: "/app/campaigns", icon: Megaphone, perms: ["campaign.view"] },
           { label: "Form Dashboard", to: "/app/campaign-dashboard", icon: TrendingUp, perms: ["campaign.view"] },
@@ -103,6 +115,7 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Email Marketing",
+        icon: Mail,
         globalPermission: "email_marketing.access",
         items: [
           { label: "Email Templates", to: "/app/email-marketing/templates", icon: Mail, perms: ["email_marketing.workspace.read"], global: true },
@@ -114,6 +127,7 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Gate",
+        icon: DoorOpen,
         items: [
           { label: "Gates", to: "/app/gates", icon: DoorOpen, perms: ["gate.manage_devices", "gate.view_history"] },
           { label: "Devices", to: "/app/devices", icon: Smartphone, perms: ["gate.manage_devices"] },
@@ -123,6 +137,7 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Insights",
+        icon: BarChart3,
         items: [
           { label: "Dashboard", to: "/app/dashboard", icon: Gauge, perms: ["report.view"] },
           { label: "Reports", to: "/app/reports", icon: BarChart3, perms: ["report.view"] },
@@ -130,6 +145,7 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Setup",
+        icon: Settings2,
         items: [
           { label: "Exhibitions", to: "/app/exhibitions", icon: Building2, perms: ["exhibition.read"] },
           { label: "Editions", to: "/app/editions", icon: ClipboardList, perms: ["edition.read"] },
@@ -154,6 +170,7 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Access",
+        icon: ShieldCheck,
         items: [
           { label: "Users", to: "/system/users", icon: UserCog, perms: ["user.manage"] },
           { label: "Roles", to: "/system/roles", icon: ShieldCheck, perms: ["user.manage", "role.manage"] },
@@ -162,12 +179,14 @@ export const PANELS: PanelDef[] = [
       },
       {
         label: "Records",
+        icon: ScrollText,
         items: [
           { label: "Audit Log", to: "/system/audit-log", icon: ScrollText, perms: ["audit_log.read"] },
         ],
       },
       {
         label: "Email",
+        icon: AtSign,
         items: [
           { label: "Email Accounts", to: "/system/email-accounts", icon: AtSign, perms: ["email_account.manage"], global: true },
           { label: "Email Templates", to: "/system/email-templates", icon: Mail, perms: ["edition.manage"] },

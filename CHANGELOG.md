@@ -5,6 +5,12 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Sidebar (2026-11-27).
+
+- **Closed Leads** and **Copy Leads** move from Exhibitors to their own menu group, **Exhibitor User**.
+- The sidebar is a tree: each group is a row with an icon and a chevron, its pages indented under a
+  guide line without icons. The current page no longer carries a red stripe.
+
 Module switch (2026-11-27).
 
 - `EMS_DISABLED_MODULES` (comma-separated: `exhibitors`, `email_marketing`) switches a module off
