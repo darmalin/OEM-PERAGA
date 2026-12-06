@@ -48,6 +48,7 @@ class MarketingTemplate(UUIDPk, Timestamps, Base):
     )
     name: Mapped[str] = mapped_column(String(160))
     subject: Mapped[str] = mapped_column(String(300))
+    subjects: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     blocks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
@@ -94,6 +95,7 @@ class MarketingCampaign(UUIDPk, Timestamps, Base):
     template_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("email_marketing_templates.id"))
     group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("email_marketing_groups.id"))
     subject: Mapped[str] = mapped_column(String(300))
+    subjects: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     blocks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     account_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("email_accounts.id"))
 
@@ -125,3 +127,15 @@ class MarketingRecipient(Base):
     bounced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     bounce_type: Mapped[str | None] = mapped_column(String(4))  # HARD or SOFT
     bounce_detail: Mapped[str | None] = mapped_column(String(300))
+
+
+class MarketingBlockedAddress(Base):
+    __tablename__ = "email_marketing_blocked_addresses"
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("email_marketing_workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)
+    blocked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )

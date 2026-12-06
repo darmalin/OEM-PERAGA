@@ -1,13 +1,17 @@
 import uuid
 from collections import Counter
+from datetime import UTC, date, datetime, time, timedelta
+from secrets import choice
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import audit
 from app.core.authorization import AuthContext
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.modules.email_marketing import repository as repo
+from app.modules.email_marketing.blocked import manual_block_exists
+from app.modules.email_marketing.html_content import personalize
 from app.modules.email_marketing.models import (
     MarketingCampaign,
     MarketingGroup,
@@ -27,6 +31,7 @@ from app.modules.email_marketing.schemas import (
     LeadsOut,
     LeadUpdate,
     MarketingLeadOut,
+    PeriodReport,
     RecipientOut,
     TemplateIn,
     TemplateOut,
@@ -85,6 +90,7 @@ async def save_template(
         template = await scoped_record(session, MarketingTemplate, workspace_id, template_id)
         template.name = data.name
         template.subject = data.subject
+        template.subjects = data.subjects
         template.blocks = values["blocks"]
     await session.flush()
     await audit.record(
@@ -289,11 +295,14 @@ async def list_campaigns(session: AsyncSession, workspace_id: uuid.UUID) -> list
     )
     counts: dict[uuid.UUID, Counter[str]] = {campaign.id: Counter() for campaign in campaigns}
     if counts:
+        status = case(
+            (MarketingRecipient.bounce_type.is_not(None), "FAILED"), else_=EmailJob.status
+        )
         rows = await session.execute(
-            select(MarketingRecipient.campaign_id, EmailJob.status, func.count())
+            select(MarketingRecipient.campaign_id, status, func.count())
             .join(EmailJob, EmailJob.id == MarketingRecipient.job_id)
             .where(MarketingRecipient.campaign_id.in_(counts))
-            .group_by(MarketingRecipient.campaign_id, EmailJob.status)
+            .group_by(MarketingRecipient.campaign_id, status)
         )
         for campaign_id, status, count in rows:
             counts[campaign_id][status] = count
@@ -310,6 +319,7 @@ async def create_campaign(
         workspace_id=workspace_id,
         **data.model_dump(),
         subject=template.subject,
+        subjects=template.subjects,
         blocks=template.blocks,
     )
     session.add(campaign)
@@ -337,7 +347,7 @@ async def campaign_report(
     recipients = [
         RecipientOut(
             email=email,
-            status=status,
+            status="FAILED" if r.bounce_type else status,
             sent_at=sent_at,
             opened_at=r.opened_at,
             open_count=r.open_count,
@@ -376,6 +386,7 @@ async def queue_campaign(
                 MarketingLead.opted_in.is_(True),
                 MarketingLead.unsubscribed.is_(False),
                 MarketingLead.bounced_at.is_(None),
+                ~manual_block_exists(),
             )
             .order_by(MarketingLead.id)
             .limit(MAX_RECIPIENTS + 1)
@@ -385,6 +396,12 @@ async def queue_campaign(
         raise ValidationFailed("The selected group has no subscribed leads.")
     if len(leads) > MAX_RECIPIENTS:
         raise ValidationFailed(f"Use a group with at most {MAX_RECIPIENTS} subscribed leads.")
+    remaining = max(0, DAILY_LIMIT - await daily_used(session, workspace.id))
+    if len(leads) > remaining:
+        raise ValidationFailed(
+            f"Only {remaining} campaign emails remain in today's workspace quota."
+        )
+    campaign.subject = choice([campaign.subject, *campaign.subjects])
     campaign.account_id = account_id
     for lead in leads:
         job = await mail.queue_email(
@@ -392,7 +409,7 @@ async def queue_campaign(
             kind=EmailKind.MARKETING_CAMPAIGN,
             recipient=lead.email,
             task=TASK,
-            subject=campaign.subject,
+            subject=recipient_subject(campaign.subject, lead),
             account_id=account_id,
         )
         session.add(MarketingRecipient(campaign_id=campaign.id, lead_id=lead.id, job_id=job.id))
@@ -422,4 +439,63 @@ async def unsubscribe(session: AsyncSession, token: uuid.UUID) -> None:
         entity_id=lead.id,
         action="unsubscribed",
         after={"workspace_id": lead.workspace_id},
+    )
+
+
+def recipient_subject(subject: str, lead: MarketingLead) -> str:
+    return " ".join(personalize(subject, {"name": lead.name, "email": lead.email}).split())[:300]
+
+
+DAILY_LIMIT = 500
+
+
+async def daily_used(session: AsyncSession, workspace_id: uuid.UUID) -> int:
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    return (
+        await session.scalar(
+            select(func.count())
+            .select_from(EmailJob)
+            .join(MarketingRecipient, MarketingRecipient.job_id == EmailJob.id)
+            .join(MarketingCampaign, MarketingCampaign.id == MarketingRecipient.campaign_id)
+            .where(MarketingCampaign.workspace_id == workspace_id, EmailJob.queued_at >= today)
+        )
+        or 0
+    )
+
+
+async def period_report(
+    session: AsyncSession, workspace_id: uuid.UUID, start: date, end: date
+) -> PeriodReport:
+    if end < start or (end - start).days > 365 or end == date.max:
+        raise ValidationFailed("Select a reporting period of up to 366 days.")
+    failed = or_(EmailJob.status == "FAILED", MarketingRecipient.bounce_type.is_not(None))
+    row = (
+        await session.execute(
+            select(
+                func.count().label("total"),
+                func.count()
+                .filter(EmailJob.status == "SENT", MarketingRecipient.bounce_type.is_(None))
+                .label("sent"),
+                func.count().filter(failed).label("failed"),
+                func.count().filter(EmailJob.status.in_(("QUEUED", "SENDING"))).label("pending"),
+                func.count().filter(EmailJob.status == "CANCELLED").label("cancelled"),
+                func.count(MarketingRecipient.opened_at).label("opened"),
+                func.coalesce(func.sum(MarketingRecipient.click_count), 0).label("clicks"),
+            )
+            .select_from(EmailJob)
+            .join(MarketingRecipient, MarketingRecipient.job_id == EmailJob.id)
+            .join(MarketingCampaign, MarketingCampaign.id == MarketingRecipient.campaign_id)
+            .where(
+                MarketingCampaign.workspace_id == workspace_id,
+                EmailJob.queued_at >= datetime.combine(start, time.min, UTC),
+                EmailJob.queued_at < datetime.combine(end + timedelta(days=1), time.min, UTC),
+            )
+        )
+    ).one()
+    used = await daily_used(session, workspace_id)
+    return PeriodReport(
+        **row._mapping,
+        daily_limit=DAILY_LIMIT,
+        daily_used=used,
+        daily_remaining=max(0, DAILY_LIMIT - used),
     )

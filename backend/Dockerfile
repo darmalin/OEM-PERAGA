@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
 FROM python:3.13-slim AS base
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \

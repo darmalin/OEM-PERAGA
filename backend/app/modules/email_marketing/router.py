@@ -1,7 +1,9 @@
+import asyncio
 import uuid
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Form, Query, Response, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,18 +11,34 @@ from app.core import audit
 from app.core.authorization import AuthContext, require
 from app.core.db import get_session
 from app.core.errors import NotFound, PermissionDenied, ValidationFailed
-from app.modules.email_marketing import campaigns, rendering, service, tracking
+from app.core.validation import Email
+from app.modules.email_marketing import (
+    blocked,
+    campaigns,
+    lead_files,
+    pdf_import,
+    rendering,
+    service,
+    tracking,
+)
+from app.modules.email_marketing.html_content import clean_html
 from app.modules.email_marketing.models import MarketingCampaign
 from app.modules.email_marketing.schemas import (
+    BlockedEmail,
+    BlockedEmailInput,
+    BlockedImportResult,
     CampaignIn,
     CampaignOut,
     CampaignReport,
     GroupIn,
     GroupOut,
+    HTMLInput,
     LeadCreate,
+    LeadImportResult,
     LeadsOut,
     LeadUpdate,
     MarketingLeadOut,
+    PeriodReport,
     SmtpConfig,
     SmtpSetup,
     TemplateBlock,
@@ -245,4 +263,107 @@ def unsubscribe_page(content: str) -> HTMLResponse:
                 "default-src 'none'; form-action 'self'; frame-ancestors 'none'"
             ),
         },
+    )
+
+
+@router.post("/{workspace_id}/template-html")
+async def sanitize_template_html(
+    workspace_id: uuid.UUID, data: HTMLInput, session: Session, ctx: Manage
+) -> HTMLInput:
+    await campaigns.workspace_for(session, ctx, workspace_id, write=True)
+    return HTMLInput(html=clean_html(data.html)[0])
+
+
+@router.post("/{workspace_id}/template-pdf")
+async def import_template_pdf(
+    workspace_id: uuid.UUID, file: UploadFile, session: Session, ctx: Manage
+) -> HTMLInput:
+    await campaigns.workspace_for(session, ctx, workspace_id, write=True)
+    return HTMLInput(
+        html=await pdf_import.extract_html(await file.read(pdf_import.MAX_PDF_BYTES + 1))
+    )
+
+
+@router.get("/{workspace_id}/period-report")
+async def period_report(
+    workspace_id: uuid.UUID, start: date, end: date, session: Session, ctx: Read
+) -> PeriodReport:
+    await campaigns.workspace_for(session, ctx, workspace_id)
+    return await campaigns.period_report(session, workspace_id, start, end)
+
+
+@router.get("/{workspace_id}/blocked-emails")
+async def blocked_emails(
+    workspace_id: uuid.UUID, session: Session, ctx: Read
+) -> list[BlockedEmail]:
+    await campaigns.workspace_for(session, ctx, workspace_id)
+    return await blocked.list_blocked(session, workspace_id)
+
+
+@router.post("/{workspace_id}/leads/import")
+async def import_leads(
+    workspace_id: uuid.UUID,
+    file: UploadFile,
+    session: Session,
+    ctx: Manage,
+    opted_in: Annotated[bool, Form()] = False,
+    group_id: Annotated[uuid.UUID | None, Form()] = None,
+) -> LeadImportResult:
+    await campaigns.workspace_for(session, ctx, workspace_id)
+    content = await file.read(lead_files.MAX_BYTES + 1)
+    leads, result = await asyncio.to_thread(
+        lead_files.parse_leads, content, file.filename or "", opted_in
+    )
+    await campaigns.workspace_for(session, ctx, workspace_id, write=True)
+    return await lead_files.import_leads(session, workspace_id, group_id, leads, result)
+
+
+@router.get("/{workspace_id}/leads/export", response_class=Response)
+async def export_leads(
+    workspace_id: uuid.UUID, session: Session, ctx: Read, group_id: uuid.UUID | None = None
+) -> Response:
+    await campaigns.workspace_for(session, ctx, workspace_id)
+    return Response(
+        await lead_files.export_csv(session, workspace_id, group_id),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="email-marketing-leads.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/{workspace_id}/blocked-emails", status_code=204)
+async def add_blocked_email(
+    workspace_id: uuid.UUID, data: BlockedEmailInput, session: Session, ctx: Manage
+) -> None:
+    await campaigns.workspace_for(session, ctx, workspace_id, write=True)
+    await blocked.add(session, workspace_id, [data.email])
+
+
+@router.delete("/{workspace_id}/blocked-emails", status_code=204)
+async def remove_blocked_email(
+    workspace_id: uuid.UUID, email: Email, session: Session, ctx: Manage
+) -> None:
+    await campaigns.workspace_for(session, ctx, workspace_id, write=True)
+    await blocked.remove(session, workspace_id, email)
+
+
+@router.post("/{workspace_id}/blocked-emails/import")
+async def import_blocked_emails(
+    workspace_id: uuid.UUID, file: UploadFile, session: Session, ctx: Manage
+) -> BlockedImportResult:
+    await campaigns.workspace_for(session, ctx, workspace_id)
+    content = await file.read(lead_files.MAX_BYTES + 1)
+    contacts, stats = await asyncio.to_thread(
+        lead_files.parse_leads, content, file.filename or "", False
+    )
+    await campaigns.workspace_for(session, ctx, workspace_id, write=True)
+    added = await blocked.add(session, workspace_id, [contact.email for contact in contacts])
+    return BlockedImportResult(
+        added=added,
+        existing=len(contacts) - added,
+        duplicates=stats.duplicates,
+        invalid=stats.invalid,
+        issues=stats.issues,
     )

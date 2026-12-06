@@ -1,5 +1,6 @@
 from html import escape
 
+from app.modules.email_marketing.html_content import clean_html, personalize
 from app.modules.email_marketing.schemas import ArtworkCell, TemplateBlock
 
 
@@ -58,13 +59,22 @@ def render_artwork(cells: list[ArtworkCell], hrefs: list[str | None]) -> str:
 
 
 def render(
-    blocks: list[TemplateBlock], unsubscribe_url: str, tracking: Tracking | None = None
+    blocks: list[TemplateBlock],
+    unsubscribe_url: str,
+    tracking: Tracking | None = None,
+    fields: dict[str, str] | None = None,
 ) -> tuple[str, str]:
     track = tracking or Tracking()
     markup = []
     plaintext: list[str] = []
     for block in blocks:
-        body = escape(block.text).replace("\n", "<br>")
+        if block.kind == "html":
+            html, text = clean_html(block.html or "", fields, track.href)
+            markup.append(html)
+            plaintext.append(text)
+            continue
+        text = personalize(block.text, fields or {})
+        body = escape(text).replace("\n", "<br>")
         style = (
             f"color:{block.color};text-align:{block.align};font-size:{block.size}px;"
             f"font-weight:{'700' if block.bold else '400'};"
@@ -101,15 +111,19 @@ def render(
                     f'color:#fff;border-radius:4px;text-decoration:none">{body}</a></p>'
                 )
             case "image":
-                markup.append(
-                    f'<p style="{style}"><img src="{url}" alt="{escape(block.text, quote=True)}" '
-                    'style="max-width:100%;height:auto"></p>'
+                image = (
+                    f'<img src="{url}" alt="{escape(text, quote=True)}" '
+                    'style="max-width:100%;height:auto">'
                 )
+                if block.link_url:
+                    href = escape(track.href(str(block.link_url)), quote=True)
+                    image = f'<a href="{href}">{image}</a>'
+                markup.append(f'<p style="{style}">{image}</p>')
             case "divider":
                 markup.append("<hr>")
             case _:
                 markup.append(f'<p style="{style}">{body}</p>')
-        plaintext.append(block.text + (f"\n{link}" if link else ""))
+        plaintext.append(text + (f"\n{link}" if link else ""))
     unsubscribe = escape(unsubscribe_url, quote=True)
     if not any(cell.unsubscribe for block in blocks for cell in block.cells or []):
         markup.append(f'<p style="font-size:12px"><a href="{unsubscribe}">Unsubscribe</a></p>')

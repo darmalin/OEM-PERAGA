@@ -1,9 +1,11 @@
 import asyncio
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import outbox
 from app.core.config import get_settings
@@ -12,6 +14,7 @@ from app.core.email import OutgoingEmail, TransientEmailError
 from app.modules.email_marketing import rendering, tracking
 from app.modules.email_marketing.campaigns import TASK
 from app.modules.email_marketing.models import (
+    MarketingBlockedAddress,
     MarketingCampaign,
     MarketingLead,
     MarketingRecipient,
@@ -63,13 +66,20 @@ async def send_campaign_email(event_id: uuid.UUID, *, final_attempt: bool = Fals
             await session.commit()
             return EmailJobStatus.FAILED
         campaign, lead = row
-        if lead.bounced_at is not None:
+        # Serialize sends to the same lead so a queued campaign sees a prior rejection.
+        await session.execute(
+            text("SELECT pg_advisory_lock(hashtextextended(:lead_id, 1))"),
+            {"lead_id": str(lead.id)},
+        )
+        await session.refresh(lead)
+        manual_block = await session.get(MarketingBlockedAddress, (lead.workspace_id, lead.email))
+        if lead.bounced_at is not None or manual_block is not None:
             await mail.record_result(
                 session,
                 job,
                 EmailJobStatus.CANCELLED,
                 EmailEvent.CANCELLED,
-                detail="Address bounced before.",
+                detail="Recipient address is blocked.",
             )
             await session.commit()
             return EmailJobStatus.CANCELLED
@@ -104,11 +114,24 @@ async def send_campaign_email(event_id: uuid.UUID, *, final_attempt: bool = Fals
             [TemplateBlock.model_validate(block) for block in campaign.blocks],
             f"{public}/unsubscribe/{lead.unsubscribe_token}",
             rendering.Tracking(f"{public}/t/{recipient.track_token}"),
+            fields={"name": lead.name, "email": job.recipient},
         )
-        email = OutgoingEmail(to=job.recipient, subject=campaign.subject, html=html, text=plain)
+        email = OutgoingEmail(
+            to=job.recipient, subject=job.subject or campaign.subject, html=html, text=plain
+        )
         await mail.begin_attempt(session, job, smtp=smtp)
         await session.commit()
-        return await delivery.deliver(job_id, email, smtp, final_attempt=final_attempt)
+
+        async def block_recipient(db: AsyncSession) -> None:
+            await db.execute(
+                update(MarketingLead)
+                .where(MarketingLead.id == lead.id, MarketingLead.bounced_at.is_(None))
+                .values(bounced_at=datetime.now(UTC))
+            )
+
+        return await delivery.deliver(
+            job_id, email, smtp, final_attempt=final_attempt, on_rejected=block_recipient
+        )
 
 
 @celery_app.task(bind=True, name=TASK, max_retries=delivery.MAX_RETRIES, rate_limit="30/m")

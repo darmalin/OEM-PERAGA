@@ -6,15 +6,18 @@ is never sent again.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import outbox
 from app.core.db import task_session
 from app.core.email import (
     OutgoingEmail,
     PermanentEmailError,
+    RecipientRejected,
     SmtpAccount,
     TransientEmailError,
     get_email_sender,
@@ -27,6 +30,7 @@ from app.worker import celery_app, run_async
 logger = structlog.get_logger("mail.tasks")
 
 MAX_RETRIES = 5
+RejectedHandler = Callable[[AsyncSession], Awaitable[None]]
 
 
 async def job_for_event(
@@ -51,6 +55,7 @@ async def finish(
     *,
     detail: str | None = None,
     message_id: str | None = None,
+    on_rejected: RejectedHandler | None = None,
 ) -> None:
     async with task_session() as session:
         job = await session.get(EmailJob, job_id, with_for_update=True)
@@ -58,11 +63,18 @@ async def finish(
         await service.record_result(
             session, job, status, event, detail=detail, message_id=message_id
         )
+        if on_rejected:
+            await on_rejected(session)
         await session.commit()
 
 
 async def deliver(
-    job_id: uuid.UUID, email: OutgoingEmail, account: SmtpAccount, *, final_attempt: bool
+    job_id: uuid.UUID,
+    email: OutgoingEmail,
+    account: SmtpAccount,
+    *,
+    final_attempt: bool,
+    on_rejected: RejectedHandler | None = None,
 ) -> str:
     """Send an email whose job `begin_attempt` already marked SENDING; returns the final status.
 
@@ -76,6 +88,11 @@ async def deliver(
             return EmailJobStatus.FAILED
         await finish(job_id, EmailJobStatus.QUEUED, EmailEvent.RETRY, detail=str(e))
         raise
+    except RecipientRejected as e:
+        await finish(
+            job_id, EmailJobStatus.FAILED, EmailEvent.FAILED, detail=str(e), on_rejected=on_rejected
+        )
+        return EmailJobStatus.FAILED
     except PermanentEmailError as e:
         await finish(job_id, EmailJobStatus.FAILED, EmailEvent.FAILED, detail=str(e))
         return EmailJobStatus.FAILED

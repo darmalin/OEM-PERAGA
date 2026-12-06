@@ -23,6 +23,21 @@ become the transactional default, and authenticated campaign SMTP requires TLS.
 Setup can also assign a suitable existing shared SMTP account.
 
 ## Change log
+### 2026-12-02 · Block list management
+
+- Added individual email blocks, Excel and CSV imports, and unblock actions in Reporting. Manual blocks apply to addresses even before they become contacts. Campaign queueing and delivery both check the workspace block list.
+### 2026-12-02 · Lead import and export
+
+- Added CSV and XLSX contact import, an optional target group, and a row validation summary. Existing contacts keep their consent and delivery status.
+- Added CSV export for all contacts in a workspace or one selected group.
+
+### 2026-12-02 · Template and reporting updates
+
+- Added a visual editor, HTML source editing, linked images and text links. Image previews use public HTTPS URLs.
+- Added editable HTML import of selectable PDF text, up to 10 MB and 25 pages. Import PDF is beside + Image and works from any selected block. The import retains supported text colors, sizes, bold, italic and hyperlinks. PDF graphics and exact layout require manual work in the editor.
+- Added recipient personalization in body text and subject with `{NAME}` and `{email}`. A campaign picks one saved subject variant at queue time.
+- Added period totals, CSV export, and the workspace's remaining daily quota. Quota resets at midnight UTC and counts queued recipients. The staging quota is 500 per workspace per day.
+- Added a blocked-address table and suppression for permanent recipient rejection or hard bounce. Temporary delivery and SMTP configuration failures are reported separately.
 
 ### 2026-11-26 · Opens, clicks and bounces (migration 0044)
 
@@ -80,7 +95,7 @@ Migrations `0041` and `0042` add workspace and campaign data. Drafts copy the
 template content. Queueing snapshots subscribed group members and inserts email
 jobs and outbox events in the same transaction. Celery sends at up to 30
 campaign messages per minute per worker and checks consent again before sending.
-The staging limit is 500 subscribed recipients per campaign. Emails include a
+The staging limit is 500 subscribed recipients per workspace per UTC day. Emails include a
 workspace unsubscribe link. An SMTP success counts as Sent. The report
 measures SMTP acceptance and queue outcomes.
 
@@ -90,5 +105,4 @@ EMS records the result can cause a duplicate attempt.
 
 This staging release covers manual lead and group entry, immediate campaign
 sending and delivery reporting. Bulk import, dynamic segments, scheduled and
-recurring sends, open and click analytics, delivery feedback, and Indonesian
-localization are pending.
+recurring sends, expanded provider feedback, and Indonesian localization are pending.

@@ -72,6 +72,10 @@ class PermanentEmailError(Exception):
     """Final failure (5xx SMTP: authentication, recipient refused). Message is safe to show."""
 
 
+class RecipientRejected(PermanentEmailError):
+    """SMTP permanently rejected the individual recipient."""
+
+
 class SmtpSender:
     def send(self, email: OutgoingEmail, account: SmtpAccount | None = None) -> str:
         acc = account or env_account()
@@ -129,7 +133,10 @@ class SmtpSender:
             raise PermanentEmailError(detail) from e
         except smtplib.SMTPRecipientsRefused as e:
             codes = sorted({code for code, _ in e.recipients.values()})
-            raise PermanentEmailError(f"Recipient refused ({', '.join(map(str, codes))})") from e
+            detail = f"Recipient refused ({', '.join(map(str, codes))})"
+            if codes and all(500 <= code < 600 for code in codes):
+                raise RecipientRejected(detail) from e
+            raise TransientEmailError(detail) from e
         except ssl.SSLCertVerificationError as e:
             raise PermanentEmailError("SMTP certificate verification failed.") from e
         except OSError as e:

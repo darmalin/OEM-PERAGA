@@ -66,7 +66,7 @@ export function MarketingPage({ section }: { section: Section }) {
             {section === "templates" && <Templates key={workspace.id} id={workspace.id} manage={manage} />}
             {section === "leads" && <Leads key={workspace.id} id={workspace.id} manage={manage} />}
             {section === "campaigns" && <Campaigns key={workspace.id} id={workspace.id} manage={manage} />}
-            {section === "reporting" && <Reporting key={workspace.id} id={workspace.id} />}
+            {section === "reporting" && <Reporting key={workspace.id} id={workspace.id} manage={manage} />}
             {section === "setup" && <Setup key={workspace.id} id={workspace.id} manage={manage && canGlobal(me, "email_account.manage")} />}
           </div>
         )}

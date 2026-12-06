@@ -2888,6 +2888,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/template-html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sanitize Template Html */
+        post: operations["sanitize_template_html_api_v1_email_marketing_workspaces__workspace_id__template_html_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/template-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Template Pdf */
+        post: operations["import_template_pdf_api_v1_email_marketing_workspaces__workspace_id__template_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/period-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Period Report */
+        get: operations["period_report_api_v1_email_marketing_workspaces__workspace_id__period_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/blocked-emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocked Emails */
+        get: operations["blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_get"];
+        put?: never;
+        /** Add Blocked Email */
+        post: operations["add_blocked_email_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_post"];
+        /** Remove Blocked Email */
+        delete: operations["remove_blocked_email_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/leads/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Leads */
+        post: operations["import_leads_api_v1_email_marketing_workspaces__workspace_id__leads_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/leads/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Leads */
+        get: operations["export_leads_api_v1_email_marketing_workspaces__workspace_id__leads_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/email-marketing/workspaces/{workspace_id}/blocked-emails/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Blocked Emails */
+        post: operations["import_blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/email-marketing/unsubscribe/{token}": {
         parameters: {
             query?: never;
@@ -3682,6 +3803,41 @@ export interface components {
             /** Request Id */
             request_id: string | null;
         };
+        /** BlockedEmail */
+        BlockedEmail: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /**
+             * Blocked At
+             * Format: date-time
+             */
+            blocked_at: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "Manual" | "Delivery failure";
+        };
+        /** BlockedEmailInput */
+        BlockedEmailInput: {
+            /** Email */
+            email: string;
+        };
+        /** BlockedImportResult */
+        BlockedImportResult: {
+            /** Added */
+            added: number;
+            /** Existing */
+            existing: number;
+            /** Duplicates */
+            duplicates: number;
+            /** Invalid */
+            invalid: number;
+            /** Issues */
+            issues: components["schemas"]["LeadImportIssue"][];
+        };
         /** Body_attach_order_payment_proof_api_v1_exhibitor_orders__order_id__payments__payment_id__proof_post */
         Body_attach_order_payment_proof_api_v1_exhibitor_orders__order_id__payments__payment_id__proof_post: {
             /** File */
@@ -3696,8 +3852,30 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Body_import_blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_import_post */
+        Body_import_blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_import_post: {
+            /** File */
+            file: string;
+        };
         /** Body_import_items_api_v1_order_forms__form_id__items_import_post */
         Body_import_items_api_v1_order_forms__form_id__items_import_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_import_leads_api_v1_email_marketing_workspaces__workspace_id__leads_import_post */
+        Body_import_leads_api_v1_email_marketing_workspaces__workspace_id__leads_import_post: {
+            /** File */
+            file: string;
+            /**
+             * Opted In
+             * @default false
+             */
+            opted_in: boolean;
+            /** Group Id */
+            group_id?: string | null;
+        };
+        /** Body_import_template_pdf_api_v1_email_marketing_workspaces__workspace_id__template_pdf_post */
+        Body_import_template_pdf_api_v1_email_marketing_workspaces__workspace_id__template_pdf_post: {
             /** File */
             file: string;
         };
@@ -6071,6 +6249,11 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** HTMLInput */
+        HTMLInput: {
+            /** Html */
+            html: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -6520,6 +6703,43 @@ export interface components {
             /** Title */
             title: string;
             progress: components["schemas"]["FormProgress"];
+        };
+        /** LeadImportIssue */
+        LeadImportIssue: {
+            /** Row */
+            row: number;
+            /** Message */
+            message: string;
+        };
+        /** LeadImportResult */
+        LeadImportResult: {
+            /**
+             * Created
+             * @default 0
+             */
+            created: number;
+            /**
+             * Existing
+             * @default 0
+             */
+            existing: number;
+            /**
+             * Duplicates
+             * @default 0
+             */
+            duplicates: number;
+            /**
+             * Invalid
+             * @default 0
+             */
+            invalid: number;
+            /**
+             * Added To Group
+             * @default 0
+             */
+            added_to_group: number;
+            /** Issues */
+            issues?: components["schemas"]["LeadImportIssue"][];
         };
         /** LeadListItem */
         LeadListItem: {
@@ -7623,6 +7843,29 @@ export interface components {
             payment_state: components["schemas"]["PaymentState"];
             /** Items */
             items: components["schemas"]["PaymentOut"][];
+        };
+        /** PeriodReport */
+        PeriodReport: {
+            /** Total */
+            total: number;
+            /** Sent */
+            sent: number;
+            /** Failed */
+            failed: number;
+            /** Pending */
+            pending: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Opened */
+            opened: number;
+            /** Clicks */
+            clicks: number;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Daily Used */
+            daily_used: number;
+            /** Daily Remaining */
+            daily_remaining: number;
         };
         /** PermissionOut */
         PermissionOut: {
@@ -9209,7 +9452,7 @@ export interface components {
              * @default paragraph
              * @enum {string}
              */
-            kind: "heading" | "paragraph" | "button" | "image" | "divider" | "artwork";
+            kind: "heading" | "paragraph" | "button" | "image" | "divider" | "artwork" | "html";
             /**
              * Text
              * @default
@@ -9217,6 +9460,10 @@ export interface components {
             text: string;
             /** Url */
             url?: string | null;
+            /** Link Url */
+            link_url?: string | null;
+            /** Html */
+            html?: string | null;
             /**
              * Align
              * @default left
@@ -9252,6 +9499,8 @@ export interface components {
             name: string;
             /** Subject */
             subject: string;
+            /** Subjects */
+            subjects?: string[];
             /** Blocks */
             blocks: components["schemas"]["TemplateBlock"][];
         };
@@ -9261,6 +9510,8 @@ export interface components {
             name: string;
             /** Subject */
             subject: string;
+            /** Subjects */
+            subjects?: string[];
             /** Blocks */
             blocks: components["schemas"]["TemplateBlock"][];
             /**
@@ -16937,6 +17188,306 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sanitize_template_html_api_v1_email_marketing_workspaces__workspace_id__template_html_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HTMLInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTMLInput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_template_pdf_api_v1_email_marketing_workspaces__workspace_id__template_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_template_pdf_api_v1_email_marketing_workspaces__workspace_id__template_pdf_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTMLInput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    period_report_api_v1_email_marketing_workspaces__workspace_id__period_report_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedEmail"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_blocked_email_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockedEmailInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_blocked_email_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_delete: {
+        parameters: {
+            query: {
+                email: string;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_leads_api_v1_email_marketing_workspaces__workspace_id__leads_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_leads_api_v1_email_marketing_workspaces__workspace_id__leads_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_leads_api_v1_email_marketing_workspaces__workspace_id__leads_export_get: {
+        parameters: {
+            query?: {
+                group_id?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_blocked_emails_api_v1_email_marketing_workspaces__workspace_id__blocked_emails_import_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedImportResult"];
                 };
             };
             /** @description Validation Error */

@@ -7,6 +7,7 @@ from app.core.outbox import OutboxEvent
 from app.modules.campaigns.models import CampaignLink, CampaignSubmission, CampaignView
 from app.modules.checkin.models import Gate, ScanAttempt, ScannerDevice, VisitorCheckin
 from app.modules.email_marketing.models import (
+    MarketingBlockedAddress,
     MarketingCampaign,
     MarketingGroup,
     MarketingGroupMember,
@@ -112,6 +113,7 @@ __all__ = [
     "ImportRowError",
     "LeadAssignmentHistory",
     "LeadSourceOption",
+    "MarketingBlockedAddress",
     "MarketingCampaign",
     "MarketingGroup",
     "MarketingGroupMember",

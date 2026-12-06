@@ -9,6 +9,8 @@ import { Input, Select } from "@/ui/input";
 import { FormActions, Panel, PanelHeader } from "@/ui/page";
 import { EmptyState, ErrorState, TableSkeleton } from "@/ui/states";
 
+import { BlockedEmails } from "./blocked-emails";
+import { LeadFiles } from "./lead-files";
 import { ActionError, params } from "./shared";
 import { templatesQuery } from "./templates";
 
@@ -67,6 +69,10 @@ export function Leads({ id, manage }: { id: string; manage: boolean }) {
           <ActionError error={group.error} />
         </div>
       </Panel>
+      <LeadFiles id={id} groups={groups} manage={manage} refreshed={async () => {
+        setPage(1);
+        await Promise.all([cache.invalidateQueries({ queryKey: leadKey(id) }), cache.invalidateQueries({ queryKey: groupKey(id) })]);
+      }} />
       {editing && <LeadForm id={id} groups={groups} key={editing === "new" ? "new" : editing.id}
         lead={editing === "new" ? undefined : editing} close={() => setEditing(null)} />}
       <Panel>
@@ -284,7 +290,11 @@ function CampaignForm({ id, close }: { id: string; close: () => void }) {
   );
 }
 
-export function Reporting({ id }: { id: string }) {
+export function Reporting({ id, manage }: { id: string; manage: boolean }) {
+  return <div className="space-y-4"><PeriodSummary id={id} /><CampaignReporting id={id} /><BlockedEmails id={id} manage={manage} /></div>;
+}
+
+function CampaignReporting({ id }: { id: string }) {
   const campaigns = useCampaigns(id);
   const [idSelected, setSelected] = useState("");
   const selected = idSelected || campaigns.data?.[0]?.id || "";
@@ -322,8 +332,8 @@ export function Reporting({ id }: { id: string }) {
                   <dd className="text-xl font-semibold">
                     {count}
                     {/* Engagement as a share of the emails that went out. */}
-                    {["Opened", "Clicked", "Bounced"].includes(label) && report.data.campaign.sent > 0 ? (
-                      <span className="ml-1 text-sm font-normal text-muted">{Math.round((100 * count) / report.data.campaign.sent)}%</span>
+                    {["Opened", "Clicked", "Bounced"].includes(label) && report.data.campaign.sent + report.data.campaign.bounced > 0 ? (
+                      <span className="ml-1 text-sm font-normal text-muted">{Math.round((100 * count) / (report.data.campaign.sent + report.data.campaign.bounced))}%</span>
                     ) : null}
                   </dd>
                 </div>
@@ -356,6 +366,56 @@ export function Reporting({ id }: { id: string }) {
             ) : <EmptyState title="This campaign has no queued recipients yet." />}
           </>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+const utcDate = (date: Date) => date.toISOString().slice(0, 10);
+
+function PeriodSummary({ id }: { id: string }) {
+  const today = utcDate(new Date());
+  const [start, setStart] = useState(`${today.slice(0, 7)}-01`);
+  const [end, setEnd] = useState(today);
+  const report = useQuery({
+    queryKey: ["email-marketing", id, "period-report", start, end],
+    queryFn: () => call(api.GET("/api/v1/email-marketing/workspaces/{workspace_id}/period-report", {
+      params: { ...params(id), query: { start, end } },
+    })),
+    enabled: Boolean(start && end && start <= end),
+  });
+  const data = report.data;
+  const metrics = data ? [
+    ["Total", data.total], ["Sent", data.sent], ["Failed", data.failed], ["Pending", data.pending],
+    ["Cancelled", data.cancelled], ["Opened", data.opened], ["Total clicks", data.clicks],
+  ] as const : [];
+  function exportCsv() {
+    const lines = [["Start (UTC)", "End (UTC)", ...metrics.map(([name]) => name)],
+      [start, end, ...metrics.map(([, count]) => count)]];
+    const url = URL.createObjectURL(new Blob([lines.map((row) => row.join(",")).join("\r\n")], { type: "text/csv" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `email-marketing-${start}-to-${end}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return (
+    <Panel>
+      <PanelHeader title="Delivery by period" actions={<Button variant="secondary" disabled={!data} onClick={exportCsv}>Export CSV</Button>} />
+      <div className="space-y-4 p-5">
+        <div className="flex flex-wrap gap-3">
+          <Field label="Start date (UTC)">{(p) => <Input {...p} type="date" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
+          <Field label="End date (UTC)">{(p) => <Input {...p} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
+        </div>
+        {report.isError ? <ErrorState error={report.error} onRetry={() => void report.refetch()} /> : data ? (
+          <>
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+              {metrics.map(([name, count]) => <div key={name} className="rounded-md border border-line p-3"><dt className="text-sm text-muted">{name}</dt><dd className="text-xl font-semibold">{count}</dd></div>)}
+            </dl>
+            <p className="text-sm text-muted">Today's workspace quota (UTC) · {data.daily_remaining} remaining of {data.daily_limit} · {data.daily_used} queued</p>
+            <p className="text-sm text-muted">Totals use the date emails were queued. Opened is an estimate of unique recipients. Total clicks includes repeat clicks.</p>
+          </>
+        ) : start && end && start <= end ? <TableSkeleton rows={2} /> : <p className="text-sm text-muted">Choose a valid date range.</p>}
       </div>
     </Panel>
   );
