@@ -12,20 +12,29 @@ const num = (v: string | null | undefined) => (v == null ? "" : String(Number(v)
 export function QuotationSummary({ q }: { q: QuotationPreview }) {
   const cur = q.currency;
   const m = (v: string) => formatMoney(v, cur);
-  const discount = Number(q.discount_percent) > 0;
+  const discounted = q.discounts.length > 0;
+  const byPercent = q.discounts.some((d) => d.percent != null);
+  const rounding = Number(q.rounding_amount);
   const vat = Number(q.vat_rate) > 0;
   const size = `${q.width_m && q.length_m ? `${num(q.width_m)} m x ${num(q.length_m)} m = ` : ""}${num(q.area_sqm)} sqm${q.booth_code ? ` (booth ${q.booth_code})` : ""}`;
+  const beforeRounding = String(Number(q.cost_amount) - rounding);
   const rows: [string, string, boolean?][] = [
+    ...(q.title ? ([["Quotation name", q.title]] as [string, string][]) : []),
     ["Stand", label("stand_type", q.stand_type)],
     ["Total space booking", size],
     ...(Number(q.complimentary_sqm) > 0 ? ([["Complimentary space", `${num(q.complimentary_sqm)} sqm, charged ${num(q.charged_sqm)} sqm`]] as [string, string][]) : []),
     [q.stand_type === "SHELL" ? "Shell scheme cost" : "Raw space cost", `${m(q.stand_rate)} /sqm`],
-    ...(discount && q.stand_type === "SHELL" ? ([["Raw space cost", `${m(q.raw_rate)} /sqm`]] as [string, string][]) : []),
-    ...(discount
-      ? ([[`${q.discount_label ?? "Discount"} ${num(q.discount_percent)}%`, `(${num(q.charged_sqm)} sqm x ${m(q.raw_rate)}) x ${num(q.discount_percent)}% = ${m(q.discount_amount)}`]] as [string, string][])
+    ...(byPercent && q.stand_type === "SHELL" ? ([["Raw space cost", `${m(q.raw_rate)} /sqm`]] as [string, string][]) : []),
+    ...q.discounts.map((d): [string, string] =>
+      d.percent != null
+        ? [`${d.label} ${num(d.percent)}%`, `(${num(q.charged_sqm)} sqm x ${m(q.raw_rate)}) x ${num(d.percent)}% = ${m(d.amount)}`]
+        : [d.label, m(d.amount)],
+    ),
+    ["Cost of participant", discounted ? `${m(q.gross_amount)} - ${m(q.discount_amount)} = ${m(beforeRounding)}` : `${num(q.charged_sqm)} sqm x ${m(q.stand_rate)} = ${m(beforeRounding)}`],
+    ...(rounding ? ([["Rounding", `${rounding > 0 ? "+" : "-"} ${m(String(Math.abs(rounding)))} = ${m(q.cost_amount)}`]] as [string, string][]) : []),
+    ...(vat
+      ? ([["VAT", q.vat_manual ? `${m(q.vat_amount)} (typed in)` : `[${m(q.cost_amount)} x tax base ${q.vat_base_num}/${q.vat_base_den}] x ${num(q.vat_rate)}% = ${m(q.vat_amount)}`]] as [string, string][])
       : []),
-    ["Cost of participant", discount ? `${m(q.gross_amount)} - ${m(q.discount_amount)} = ${m(q.cost_amount)}` : `${num(q.charged_sqm)} sqm x ${m(q.stand_rate)} = ${m(q.cost_amount)}`],
-    ...(vat ? ([["VAT", `[${m(q.cost_amount)} x tax base ${q.vat_base_num}/${q.vat_base_den}] x ${num(q.vat_rate)}% = ${m(q.vat_amount)}`]] as [string, string][]) : []),
     [vat ? "Total after tax" : "Total", m(q.total_amount), true],
   ];
   return (
@@ -49,11 +58,11 @@ export function QuotationSummary({ q }: { q: QuotationPreview }) {
           </tr>
         </thead>
         <tbody>
-          {q.terms.map((t) => (
-            <tr key={t.label} className="border-b border-line last:border-0">
+          {q.terms.map((t, i) => (
+            <tr key={`${i}-${t.label}`} className="border-b border-line last:border-0">
               <td className="py-1.5 pr-3">{t.label}</td>
               <td className="py-1.5 pr-3 text-right tabular">{num(t.percent)}%</td>
-              <td className="py-1.5 pr-3 text-right tabular">{m(t.amount)}</td>
+              <td className="py-1.5 pr-3 text-right tabular">{m(t.amount)}{t.fixed ? <span className="sr-only"> (fixed amount)</span> : null}</td>
               <td className="py-1.5 tabular">{t.due_on ? formatDate(t.due_on) : ""}</td>
             </tr>
           ))}

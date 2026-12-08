@@ -44,7 +44,7 @@ try {
   await page.goto(`${DESK}/app/exhibitor-leads/${lead.id}/quotations/new`);
   await page.getByLabel(/^Width/).fill("6");
   await page.getByLabel(/^Length/).fill("3");
-  await page.getByLabel(/^Discount \(%\)/).fill("10");
+  await page.getByLabel(/^% of raw space cost/).first().fill("10");
   await visible(page.getByText(/^Summary · \d+\//)).waitFor();
   await settle();
   const price = await pageY(page.getByRole("button", { name: "Price", exact: true }).first());
@@ -55,8 +55,8 @@ try {
   await page.getByRole("link", { name: /^115\// }).click();
   await page.getByRole("heading", { name: /^Quotation 115\// }).waitFor();
   await page.getByRole("link", { name: "Revise" }).click();
-  await page.getByLabel(/^Discount \(%\)/).waitFor();
-  await page.getByLabel(/^Discount \(%\)/).fill("12");
+  await page.getByLabel(/^% of raw space cost/).first().waitFor();
+  await page.getByLabel(/^% of raw space cost/).first().fill("12");
   await visible(page.getByText(/^Summary · \d+\//)).waitFor();
   await shot("g03-revise", TOPBAR, 620);
   await page.getByRole("button", { name: "Create Quotation" }).click();

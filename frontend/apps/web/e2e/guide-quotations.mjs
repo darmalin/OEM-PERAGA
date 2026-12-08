@@ -67,7 +67,7 @@ try {
   await field("Attention").fill("Ms. Dewi");
   await field("Width").fill("6");
   await field("Length").fill("6");
-  await field("Discount \\(%\\)").fill("15");
+  await field("% of raw space cost").fill("15");
   await visible(page.getByText(/^Summary · \d+\//)).waitFor();
   await full("q05-new");
   await page.getByRole("button", { name: "Create Quotation" }).click();

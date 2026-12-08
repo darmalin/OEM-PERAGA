@@ -19,7 +19,10 @@ import { EmptyState, ErrorState, FormSkeleton } from "@/ui/states";
 import { type Contract, contractQuery, type ExhibitorLead, isExhibitor } from "./queries";
 
 interface ContractValues {
+  pic_salutation: "" | "Mr." | "Ms.";
   pic_name: string;
+  pic_job_title: string;
+  pic_phone: string;
   company_address: string;
   tax_id_type: "" | "NPWP" | "KTP";
   tax_id: string;
@@ -27,10 +30,13 @@ interface ContractValues {
   discount_amount: string;
 }
 
-const FIELDS = ["pic_name", "company_address", "tax_id_type", "tax_id", "booth_price", "discount_amount"] as const;
+const FIELDS = ["pic_salutation", "pic_name", "pic_job_title", "pic_phone", "company_address", "tax_id_type", "tax_id", "booth_price", "discount_amount"] as const;
 
 const toValues = (c: Contract): ContractValues => ({
+  pic_salutation: (c.pic_salutation ?? "") as ContractValues["pic_salutation"],
   pic_name: c.pic_name ?? "",
+  pic_job_title: c.pic_job_title ?? "",
+  pic_phone: c.pic_phone ?? "",
   company_address: c.company_address ?? "",
   tax_id_type: (c.tax_id_type ?? "") as ContractValues["tax_id_type"],
   tax_id: c.tax_id ?? "",
@@ -59,6 +65,10 @@ function ContractBody({ contract: c, timezone }: { contract: Contract; timezone?
           items={[
             ["Number", <span key="n" className="tabular">{c.contract_number}</span>],
             ["Booth", c.booth_code ?? null],
+            ...(c.form?.stand_label ? ([["Stand", c.form.stand_label]] as [string, string][]) : []),
+            ...(c.form?.area_sqm
+              ? ([["Area", `${c.form.width_m && c.form.length_m ? `${Number(c.form.width_m)} m x ${Number(c.form.length_m)} m = ` : ""}${Number(c.form.area_sqm)} sqm`]] as [string, string][])
+              : []),
             ["Booth Price", formatMoney(c.booth_price, c.currency)],
             ["Discount", formatMoney(c.discount_amount, c.currency)],
             ...(Number(c.vat_rate) > 0
@@ -84,6 +94,7 @@ function ContractBody({ contract: c, timezone }: { contract: Contract; timezone?
             </tbody>
           </table>
         ) : null}
+        <FormDownload contract={c} />
       </Section>
       {signed ? <SignedCopy contract={c} /> : can(me, "exhibitor_lead.update") ? (
         <>
@@ -92,7 +103,7 @@ function ContractBody({ contract: c, timezone }: { contract: Contract; timezone?
         </>
       ) : (
         <Section title="Contract Details">
-          <Facts items={[["PIC", c.pic_name], ["Address", c.company_address], taxId(c)]} />
+          <Facts items={[["Contact Person", contactPerson(c)], ["Job Title", c.pic_job_title ?? null], ["Telp.", c.pic_phone ?? null], ["Address", c.company_address], taxId(c)]} />
           <TaxIdCard contract={c} />
         </Section>
       )}
@@ -109,7 +120,7 @@ function ContractForm({ contract: c }: { contract: Contract }) {
       const updated = await call(
         api.PATCH("/api/v1/exhibitor-leads/{lead_id}/contract", {
           params: { path: { lead_id: c.exhibitor_lead_id } },
-          body: { pic_name: v.pic_name, company_address: v.company_address, tax_id_type: v.tax_id_type || null, tax_id: v.tax_id, booth_price: v.booth_price, discount_amount: v.discount_amount || "0", version: c.version },
+          body: { pic_salutation: v.pic_salutation || null, pic_name: v.pic_name, pic_job_title: v.pic_job_title, pic_phone: v.pic_phone, company_address: v.company_address, tax_id_type: v.tax_id_type || null, tax_id: v.tax_id, booth_price: v.booth_price, discount_amount: v.discount_amount || "0", version: c.version },
         }),
       );
       queryClient.setQueryData(contractQuery(c.exhibitor_lead_id).queryKey, updated);
@@ -125,8 +136,23 @@ function ContractForm({ contract: c }: { contract: Contract }) {
     <form onSubmit={save} noValidate>
       <Section title="Contract Details">
         <FieldGrid>
-          <Field label="PIC Name" help="Who signs for the exhibitor. Required before signing." error={errors.pic_name?.message}>
+          <Field label="Mr./Ms." error={errors.pic_salutation?.message}>
+            {(p) => (
+              <Select {...p} {...form.register("pic_salutation")}>
+                <option value="">Not set</option>
+                <option value="Mr.">Mr.</option>
+                <option value="Ms.">Ms.</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="Contact Person" help="Who signs for the exhibitor. Required before signing." error={errors.pic_name?.message}>
             {(p) => <Input {...p} {...form.register("pic_name")} />}
+          </Field>
+          <Field label="Job Title" error={errors.pic_job_title?.message}>
+            {(p) => <Input {...p} {...form.register("pic_job_title")} />}
+          </Field>
+          <Field label="Telp." error={errors.pic_phone?.message}>
+            {(p) => <Input {...p} type="tel" {...form.register("pic_phone")} />}
           </Field>
           <Field label="Tax ID Type" help="The company's NPWP, or the signer's KTP when the company has none." error={errors.tax_id_type?.message}>
             {(p) => (
@@ -201,6 +227,31 @@ function SignedUpload({ contract: c }: { contract: Contract }) {
   );
 }
 
+const contactPerson = (c: Contract) => [c.pic_salutation, c.pic_name].filter(Boolean).join(" ") || null;
+
+/** The Application and Contract Form as it stands, the same PDF the exhibitor prints. */
+function FormDownload({ contract: c }: { contract: Contract }) {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      await downloadFile(`/api/v1/exhibitor-leads/${c.exhibitor_lead_id}/contract/form`);
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-4">
+      <Button size="sm" loading={busy} onClick={() => void download()}>
+        <Download aria-hidden />Application and Contract Form
+      </Button>
+      <p className="mt-1 text-[12px] text-label">Company details come from the lead; the exhibitor checks them in the portal before printing.</p>
+    </div>
+  );
+}
+
 function taxId(c: Contract): [string, string | null] {
   return [c.tax_id_type ? `Tax ID (${c.tax_id_type})` : "Tax ID", c.tax_id];
 }
@@ -240,7 +291,7 @@ function SignedCopy({ contract: c }: { contract: Contract }) {
   };
   return (
     <Section title="Contract Details">
-      <Facts items={[["PIC", c.pic_name], ["Address", c.company_address], taxId(c), ["Signed File", c.signed_file_name]]} />
+      <Facts items={[["Contact Person", contactPerson(c)], ["Address", c.company_address], taxId(c), ["Signed File", c.signed_file_name]]} />
       <TaxIdCard contract={c} />
       <div className="mt-4 flex flex-wrap gap-2">
         <Button loading={busy} onClick={() => void download()}>

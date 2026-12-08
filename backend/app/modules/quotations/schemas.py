@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.modules.quotations.rules import QuotationStatus, StandType
+from app.modules.quotations.rules import LEGACY_STANDS, QuotationStatus, StandType
 
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Za-z]{3}$", to_upper=True)]
 Money = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
@@ -37,12 +37,67 @@ class TermIn(BaseModel):
     due_on: date | None = None
 
 
-def _terms_total(terms: list[TermIn]) -> None:
-    if terms and sum((t.percent for t in terms), Decimal(0)) != 100:
-        raise ValueError("The payment terms must add up to 100%.")
+def _terms_total(terms: "list[TermIn] | list[QuotationTermIn]") -> None:
+    """Percent terms share what the fixed ones leave, so they add up to 100% among them."""
+    shares = [t.percent for t in terms if t.percent is not None]
+    if shares and sum(shares, Decimal(0)) != 100:
+        raise ValueError("The percentage terms must add up to 100%.")
+
+
+class QuotationTermIn(BaseModel):
+    """A term of one quotation: a percentage, or a fixed amount (owner request 2026-12-06)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=60)
+    percent: Annotated[Decimal, Field(gt=0, le=100, max_digits=5, decimal_places=2)] | None = None
+    amount: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)] | None = None
+    due_on: date | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "QuotationTermIn":
+        if (self.percent is None) == (self.amount is None):
+            raise ValueError("Give each term a percentage or an amount.")
+        return self
+
+
+class DiscountIn(BaseModel):
+    """A percentage of the raw space cost, or a fixed amount."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=60)
+    percent: Annotated[Decimal, Field(gt=0, le=100, max_digits=5, decimal_places=2)] | None = None
+    amount: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)] | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "DiscountIn":
+        if (self.percent is None) == (self.amount is None):
+            raise ValueError("Give each discount a percentage or an amount.")
+        return self
+
+
+class DiscountOut(BaseModel):
+    label: str
+    percent: Decimal | None
+    amount: Decimal
 
 
 # --- settings ----------------------------------------------------------------------------
+
+
+class TermSchedule(BaseModel):
+    """Terms for quotations dated on or after `starts_on`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    starts_on: date
+    terms: list[TermIn] = Field(min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _check(self) -> "TermSchedule":
+        _terms_total(self.terms)
+        return self
 
 
 class SettingsIn(BaseModel):
@@ -55,12 +110,16 @@ class SettingsIn(BaseModel):
     letter_name: str | None = Field(default=None, max_length=500)
     event_text: str | None = Field(default=None, max_length=500)
     rates: list[Rate] = Field(default_factory=list, max_length=20)
+    raw_includes: str | None = Field(default=None, max_length=1000)
     shell_includes: str | None = Field(default=None, max_length=1000)
+    raw_min_sqm: Sqm = Decimal(18)
+    shell_min_sqm: Sqm = Decimal(9)
     discount_label: str = Field(default="Special Discount", min_length=1, max_length=60)
     vat_rate: Percent = Decimal(12)
     vat_base_num: int = Field(default=11, ge=1, le=100)
     vat_base_den: int = Field(default=12, ge=1, le=100)
     terms: list[TermIn] = Field(default_factory=list, max_length=10)
+    term_schedules: list["TermSchedule"] = Field(default_factory=list, max_length=5)
     signer_name: str | None = Field(default=None, max_length=200)
     signer_title: str | None = Field(default=None, max_length=200)
     version: int | None = None  # None creates; otherwise the version being edited
@@ -70,6 +129,9 @@ class SettingsIn(BaseModel):
         if self.vat_base_num > self.vat_base_den:
             raise ValueError("The tax base cannot be more than 1 (e.g. 11/12).")
         _terms_total(self.terms)
+        starts = [t.starts_on for t in self.term_schedules]
+        if len(starts) != len(set(starts)):
+            raise ValueError("One set of terms per start date.")
         pairs = [(r.currency, r.stand_type) for r in self.rates]
         if len(pairs) != len(set(pairs)):
             raise ValueError("One rate per currency and stand type.")
@@ -89,12 +151,16 @@ class SettingsOut(BaseModel):
     letter_name: str | None
     event_text: str | None
     rates: list[Rate]
+    raw_includes: str | None
     shell_includes: str | None
+    raw_min_sqm: Decimal
+    shell_min_sqm: Decimal
     discount_label: str
     vat_rate: Decimal
     vat_base_num: int
     vat_base_den: int
     terms: list[TermIn]
+    term_schedules: list[TermSchedule]
     signer_name: str | None
     signer_title: str | None
     has_signature: bool = False
@@ -119,10 +185,14 @@ class QuotationIn(BaseModel):
     complimentary_sqm: Sqm = Decimal(0)
     stand_rate: Money | None = None
     raw_rate: Money | None = None
-    discount_label: str | None = Field(default=None, max_length=60)
-    discount_percent: Percent = Decimal(0)
+    # The first takes a name from DISCOUNT_LABELS in the form, the second any name.
+    discounts: list[DiscountIn] = Field(default_factory=list, max_length=2)
     vat: bool | None = None  # None: on for IDR, off for other currencies
-    terms: list[TermIn] | None = None
+    vat_amount: Money | None = None  # typed in instead of computed; only with VAT on
+    rounded_total: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)] | None = None
+    terms: list[QuotationTermIn] | None = None
+    title: str | None = Field(default=None, max_length=200)  # printed in the Subject line
+    sales_note: str | None = Field(default=None, max_length=5000)  # staff only, never printed
     issued_on: date | None = None  # today in the edition's timezone
     recipient_company: str | None = Field(default=None, max_length=300)
     recipient_address: str | None = Field(default=None, max_length=1000)
@@ -133,6 +203,8 @@ class QuotationIn(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> "QuotationIn":
+        if self.stand_type in LEGACY_STANDS:
+            raise ValueError("Choose the stand with its open sides, e.g. raw space one side open.")
         # A listed booth can supply the area; otherwise the size is needed.
         no_size = self.area_sqm is None and (self.width_m is None or self.length_m is None)
         if no_size and self.booth_id is None:
@@ -146,9 +218,11 @@ class QuotationIn(BaseModel):
 
 class TermOut(BaseModel):
     label: str
-    percent: Decimal
+    percent: Decimal  # share of the total, as printed
     due_on: date | None
     amount: Decimal
+    fixed: bool = False  # the amount was typed in
+    share: Decimal | None = None  # a percent term as typed, of what the fixed terms leave
 
 
 class QuotationPreviewOut(BaseModel):
@@ -169,19 +243,23 @@ class QuotationPreviewOut(BaseModel):
     charged_sqm: Decimal
     stand_rate: Decimal
     raw_rate: Decimal
-    discount_label: str | None
-    discount_percent: Decimal
+    discounts: list[DiscountOut]
     vat_rate: Decimal
+    vat_manual: bool
+    rounded_total: Decimal | None
     vat_base_num: int
     vat_base_den: int
     gross_amount: Decimal
-    discount_amount: Decimal
+    discount_amount: Decimal  # all discounts together
+    rounding_amount: Decimal
     cost_amount: Decimal
     vat_amount: Decimal
     total_amount: Decimal
     terms: list[TermOut]
     includes: str | None
     notes: str | None
+    title: str | None
+    sales_note: str | None
 
 
 class QuotationOut(QuotationPreviewOut):
@@ -213,3 +291,19 @@ class QuotationAcceptIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int
+
+
+class SignerIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    title: str | None = Field(default=None, max_length=200)
+
+
+class SignerOut(BaseModel):
+    """The caller's own quotation signer; `ready` once there is a name and a signature."""
+
+    name: str | None
+    title: str | None
+    has_signature: bool
+    ready: bool

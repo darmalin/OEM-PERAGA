@@ -25,7 +25,16 @@ export function QuotationsTab({ lead }: { lead: ExhibitorLead }) {
   const ready = settings.data?.exists ?? false;
 
   const columns: Column<Quotation>[] = [
-    { key: "number", header: "Number", cell: (r) => <span className="tabular font-medium">{r.number}</span> },
+    {
+      key: "number",
+      header: "Number",
+      cell: (r) => (
+        <span className="flex flex-col">
+          <span className="tabular font-medium">{r.number}</span>
+          {r.title ? <span className="text-[12px] text-label">{r.title}</span> : null}
+        </span>
+      ),
+    },
     { key: "date", header: "Date", cell: (r) => <span className="tabular">{formatDate(r.issued_on)}</span>, hideBelow: "lg" },
     { key: "stand", header: "Stand", cell: (r) => `${label("stand_type", r.stand_type)} · ${num(r.charged_sqm)} sqm${r.booth_code ? ` · ${r.booth_code}` : ""}` },
     { key: "total", header: "Total", cell: (r) => <span className="tabular">{formatMoney(r.total_amount, r.currency)}</span>, className: "text-right" },

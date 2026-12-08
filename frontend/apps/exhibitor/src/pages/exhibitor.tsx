@@ -77,7 +77,7 @@ export function ExhibitorPage({ record, onSignedOut }: { record: ExhibitorRecord
               <HomeLink to={`/e/${id}/contract`} title="Contract" aside={<Status value={state.contract.status} />}>
                 {state.contract.status === "SIGNED"
                   ? `Contract ${state.contract.contract_number ?? ""} is signed. Download your copy or see the terms of payment.`
-                  : "Fill in who signs for your company, then upload the signed contract as a PDF."}
+                  : "Check the Application and Contract Form, print it, then upload it signed and stamped."}
               </HomeLink>
               <HomeLink to={`/e/${id}/contract#payments`} title="Booth Payments" aside={state.contract.status === "SIGNED" ? <Status value={state.payments.payment_state} /> : null}>
                 {state.contract.status === "SIGNED"
@@ -228,14 +228,18 @@ function ContractPanel({
       <Facts
         items={[
           ["Booth", c.booth_code],
+          ...(c.form?.stand_label ? ([["Stand", c.form.stand_label]] as [string, string][]) : []),
+          ...(c.form?.width_m && c.form.length_m ? ([["Dimension", `${Number(c.form.width_m)} m x ${Number(c.form.length_m)} m`]] as [string, string][]) : []),
+          ...(c.form?.area_sqm ? ([["Nett Area", `${Number(c.form.area_sqm)} sqm`]] as [string, string][]) : []),
           ["Booth Price", money(c.booth_price, c.currency)],
           ...(Number(c.discount_amount) > 0 ? ([["Discount", money(c.discount_amount, c.currency)]] as [string, string][]) : []),
           ...(Number(c.vat_rate) > 0 ? ([[`VAT ${Number(c.vat_rate)}%`, money(c.vat_amount, c.currency)]] as [string, string][]) : []),
           ["Total", <span key="t" className="font-semibold">{money(c.total_amount, c.currency)}</span>],
           ...(c.quotation_number ? ([["Quotation", c.quotation_number]] as [string, string][]) : []),
-          ...(signed ? ([["Signed", date(c.signed_at)], ["PIC", c.pic_name], ["Address", c.company_address], [`Tax ID (${c.tax_id_type ?? "NPWP"})`, c.tax_id]] as [string, string | null][]) : []),
+          ...(signed ? ([["Signed", date(c.signed_at)], ["Contact Person", [c.pic_salutation, c.pic_name].filter(Boolean).join(" ")], ["Address", c.company_address], [`Tax ID (${c.tax_id_type ?? "NPWP"})`, c.tax_id]] as [string, string | null][]) : []),
         ]}
       />
+      {c.form?.includes ? <p className="mt-3 text-[13px] text-muted">Includes: {c.form.includes}</p> : null}
       {(c.payment_terms ?? []).length > 0 ? (
         <div className="mt-5">
           <p className="mb-2 text-[14px] font-semibold text-ink">Terms of payment</p>
@@ -252,6 +256,7 @@ function ContractPanel({
       {signed ? <SignedCopy leadId={leadId} /> : (
         <>
           <ContractForm leadId={leadId} contract={c} onSaved={(message) => onChange(message)} onError={onError} />
+          <PrintForm leadId={leadId} />
           <SignUpload leadId={leadId} contract={c} onSigned={() => onChange("Signed contract received. The contract is now final.")} />
         </>
       )}
@@ -261,8 +266,25 @@ function ContractPanel({
 
 type TaxIdType = "NPWP" | "KTP";
 
+/** The Application and Contract Form's company details: the contact person and address are the
+ * contract's, the rest the company's own record with the organizer. */
 function ContractForm({ leadId, contract: c, onSaved, onError }: { leadId: string; contract: Contract; onSaved: (message: string) => void; onError: (e: unknown) => void }) {
-  const initial = { pic_name: c.pic_name ?? "", company_address: c.company_address ?? "", tax_id_type: (c.tax_id_type ?? "") as TaxIdType | "", tax_id: c.tax_id ?? "" };
+  const f = c.form;
+  const initial = {
+    pic_salutation: (c.pic_salutation ?? "") as "" | "Mr." | "Ms.",
+    pic_name: c.pic_name ?? "",
+    pic_job_title: c.pic_job_title ?? "",
+    pic_phone: c.pic_phone ?? "",
+    company_address: c.company_address ?? "",
+    city: f?.city ?? "",
+    post_code: f?.post_code ?? "",
+    country: f?.country ?? "",
+    notification_email: f?.notification_email ?? "",
+    website: f?.website ?? "",
+    intended_exhibits: f?.intended_exhibits ?? "",
+    tax_id_type: (c.tax_id_type ?? "") as TaxIdType | "",
+    tax_id: c.tax_id ?? "",
+  };
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -276,9 +298,18 @@ function ContractForm({ leadId, contract: c, onSaved, onError }: { leadId: strin
     setBusy(true);
     setErrors({});
     setMessage(null);
+    const body = {
+      ...values,
+      pic_salutation: values.pic_salutation || null,
+      country: values.country.trim().toUpperCase() || null,
+      website: values.website.trim() || null,
+      notification_email: values.notification_email.trim() || null,
+      tax_id_type: kind,
+      version: c.version,
+    };
     try {
-      await call(api.PATCH("/api/v1/portal/exhibitors/{lead_id}/contract", { params: { path: { lead_id: leadId } }, body: { ...values, tax_id_type: kind, version: c.version } }));
-      onSaved("Contract details saved.");
+      await call(api.PATCH("/api/v1/portal/exhibitors/{lead_id}/contract", { params: { path: { lead_id: leadId } }, body }));
+      onSaved("Application details saved.");
     } catch (err) {
       if (err instanceof ApiError && err.code === "VERSION_CONFLICT") setMessage("The contract was changed by your sales contact meanwhile. Reload the page to see the latest version.");
       else if (err instanceof ApiError && err.status !== 401) { setErrors(err.fields); setMessage(err.message); }
@@ -291,14 +322,43 @@ function ContractForm({ leadId, contract: c, onSaved, onError }: { leadId: strin
   return (
     <form onSubmit={(e) => void save(e)} noValidate className="mt-6 flex flex-col gap-4 border-t border-line pt-6">
       <div>
-        <h3 className="text-[15px] font-semibold">1. Contract Details</h3>
-        <p className="text-[13px] text-muted">Who signs for your company, the address for the contract, and your tax ID.</p>
+        <h3 className="text-[15px] font-semibold">1. Application and Contract Form</h3>
+        <p className="text-[13px] text-muted">Your company details as they are printed on the form. The booth and prices above come from your quotation; ask your sales contact to change them.</p>
       </div>
       {message ? <Notice>{message}</Notice> : null}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="PIC Name" required error={errors.pic_name}>{(p) => <Input {...p} value={values.pic_name} onChange={set("pic_name")} autoComplete="name" />}</Field>
-        <Field label="Company Address" required className="sm:col-span-2" error={errors.company_address}>
+        <Field label="Company" className="sm:col-span-2">{(p) => <Input {...p} value={c.company_name} readOnly disabled />}</Field>
+        <Field label="Address" required className="sm:col-span-2" error={errors.company_address}>
           {(p) => <Textarea {...p} value={values.company_address} onChange={set("company_address")} autoComplete="street-address" />}
+        </Field>
+        <Field label="City" error={errors.city}>{(p) => <Input {...p} value={values.city} onChange={set("city")} maxLength={120} autoComplete="address-level2" />}</Field>
+        <Field label="Post Code" error={errors.post_code}>{(p) => <Input {...p} value={values.post_code} onChange={set("post_code")} maxLength={20} autoComplete="postal-code" />}</Field>
+        <Field label="Country" help="Two-letter code, e.g. ID, CN, JP." error={errors.country}>
+          {(p) => <Input {...p} value={values.country} onChange={set("country")} maxLength={2} className="uppercase" autoComplete="country" />}
+        </Field>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)]">
+        <Field label="Mr./Ms." error={errors.pic_salutation}>
+          {(p) => (
+            <select {...p} value={values.pic_salutation} onChange={set("pic_salutation")} className="h-11 rounded-[8px] border border-line bg-bg px-3 text-[15px]">
+              <option value="">-</option>
+              <option value="Mr.">Mr.</option>
+              <option value="Ms.">Ms.</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Contact Person" required help="Who signs for your company." error={errors.pic_name}>{(p) => <Input {...p} value={values.pic_name} onChange={set("pic_name")} autoComplete="name" />}</Field>
+        <Field label="Job Title" error={errors.pic_job_title}>{(p) => <Input {...p} value={values.pic_job_title} onChange={set("pic_job_title")} autoComplete="organization-title" />}</Field>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Telp." error={errors.pic_phone}>{(p) => <Input {...p} type="tel" value={values.pic_phone} onChange={set("pic_phone")} autoComplete="tel" />}</Field>
+        <Field label="Primary E-mail" help="Your sign-in email; your sales contact can change it.">{(p) => <Input {...p} value={f?.email ?? ""} readOnly disabled />}</Field>
+        <Field label="Secondary E-mail" help="For admin and updates." error={errors.notification_email}>
+          {(p) => <Input {...p} type="email" value={values.notification_email} onChange={set("notification_email")} autoComplete="email" />}
+        </Field>
+        <Field label="Website" error={errors.website}>{(p) => <Input {...p} value={values.website} onChange={set("website")} autoComplete="url" />}</Field>
+        <Field label="Intended Exhibits" className="sm:col-span-2" error={errors.intended_exhibits}>
+          {(p) => <Textarea {...p} value={values.intended_exhibits} onChange={set("intended_exhibits")} />}
         </Field>
         <fieldset className="flex flex-col gap-2 sm:col-span-2" aria-invalid={Boolean(errors.tax_id_type)}>
           <legend className="mb-1.5 text-[14px] font-semibold text-ink">Tax ID<span className="ml-0.5 text-required" aria-hidden> *</span><span className="sr-only"> (required)</span></legend>
@@ -321,6 +381,33 @@ function ContractForm({ leadId, contract: c, onSaved, onError }: { leadId: strin
       <Button type="submit" variant="primary" className="self-start" disabled={!dirty} loading={busy}>Save Details</Button>
       {c.tax_id_type ? <TaxIdCard leadId={leadId} contract={c} blocked={dirty} onSaved={onSaved} /> : null}
     </form>
+  );
+}
+
+/** The form as a PDF, filled in, with the conditions of contract: printed, signed, stamped. */
+function PrintForm({ leadId }: { leadId: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await downloadFile(`/api/v1/portal/exhibitors/${leadId}/contract/form`);
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-6 flex flex-col items-start gap-3 border-t border-line pt-6">
+      <div>
+        <h3 className="text-[15px] font-semibold">2. Print and Sign</h3>
+        <p className="text-[13px] text-muted">Download the filled-in form with the conditions of contract. Print it, sign it, and stamp it with your company stamp.</p>
+      </div>
+      {error ? <Notice>{error}</Notice> : null}
+      <Button onClick={() => void download()} loading={busy}><Download aria-hidden />Download Application and Contract Form</Button>
+    </div>
   );
 }
 
@@ -395,9 +482,9 @@ function SignUpload({ leadId, contract: c, onSigned }: { leadId: string; contrac
   return (
     <div className="mt-6 flex flex-col gap-4 border-t border-line pt-6">
       <div>
-        <h3 className="text-[15px] font-semibold">2. Signed Contract</h3>
+        <h3 className="text-[15px] font-semibold">3. Upload the Signed Form</h3>
         <p className="text-[13px] text-muted">
-          Sign the contract your sales contact sent you and upload it as a PDF. After the upload the contract is final and can no longer be edited here.
+          Scan the signed and stamped form and upload it as one PDF. After the upload the contract is final and can no longer be edited here.
         </p>
       </div>
       {!ready ? <Notice tone="amber">Save the contract details and attach the NPWP or KTP card first.</Notice> : null}

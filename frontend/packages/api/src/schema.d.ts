@@ -1066,6 +1066,76 @@ export interface paths {
         patch: operations["update_lead_source_api_v1_lead_sources__source_id__patch"];
         trace?: never;
     };
+    "/api/v1/exhibitor-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Contacts */
+        get: operations["list_contacts_api_v1_exhibitor_contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exhibitor-leads/{lead_id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lead Contacts */
+        get: operations["lead_contacts_api_v1_exhibitor_leads__lead_id__contacts_get"];
+        put?: never;
+        /** Add Contact */
+        post: operations["add_contact_api_v1_exhibitor_leads__lead_id__contacts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exhibitor-contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Contact */
+        put: operations["update_contact_api_v1_exhibitor_contacts__contact_id__put"];
+        post?: never;
+        /** Delete Contact */
+        delete: operations["delete_contact_api_v1_exhibitor_contacts__contact_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exhibitor-contacts/{contact_id}/make-primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make Primary Contact */
+        post: operations["make_primary_contact_api_v1_exhibitor_contacts__contact_id__make_primary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exhibitor-leads/owners": {
         parameters: {
             query?: never;
@@ -1289,6 +1359,23 @@ export interface paths {
         head?: never;
         /** Update Contract */
         patch: operations["update_contract_api_v1_exhibitor_leads__lead_id__contract_patch"];
+        trace?: never;
+    };
+    "/api/v1/exhibitor-leads/{lead_id}/contract/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contract Form */
+        get: operations["contract_form_api_v1_exhibitor_leads__lead_id__contract_form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/exhibitor-leads/{lead_id}/contract/reopen": {
@@ -1532,6 +1619,23 @@ export interface paths {
         head?: never;
         /** Portal Fill Contract */
         patch: operations["portal_fill_contract_api_v1_portal_exhibitors__lead_id__contract_patch"];
+        trace?: never;
+    };
+    "/api/v1/portal/exhibitors/{lead_id}/contract/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portal Contract Form */
+        get: operations["portal_contract_form_api_v1_portal_exhibitors__lead_id__contract_form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/portal/exhibitors/{lead_id}/contract/signed-copy": {
@@ -2309,6 +2413,42 @@ export interface paths {
         put?: never;
         /** Set Signature */
         post: operations["set_signature_api_v1_editions__edition_id__quotation_settings_signature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotation-signer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Signer */
+        get: operations["my_signer_api_v1_quotation_signer_get"];
+        /** Save My Signer */
+        put: operations["save_my_signer_api_v1_quotation_signer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quotation-signer/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Signature */
+        get: operations["my_signature_api_v1_quotation_signer_signature_get"];
+        put?: never;
+        /** Set My Signature */
+        post: operations["set_my_signature_api_v1_quotation_signer_signature_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3925,6 +4065,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Body_set_my_signature_api_v1_quotation_signer_signature_post */
+        Body_set_my_signature_api_v1_quotation_signer_signature_post: {
+            /** File */
+            file: string;
+        };
         /** Body_set_signature_api_v1_editions__edition_id__quotation_settings_signature_post */
         Body_set_signature_api_v1_editions__edition_id__quotation_settings_signature_post: {
             /** File */
@@ -4488,20 +4633,162 @@ export interface components {
          * @enum {string}
          */
         ConditionOp: "contains" | "equals" | "starts_with" | "is" | "is_not" | "is_set" | "not_set" | "between" | "before" | "after" | "gt" | "lt";
+        /** ContactIn */
+        ContactIn: {
+            /** Salutation */
+            salutation?: ("Mr." | "Ms.") | null;
+            /** Name */
+            name: string;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+        };
+        /**
+         * ContactOut
+         * @description A PIC. The main one is the lead's own contact: id None, version of the lead.
+         */
+        ContactOut: {
+            /** Id */
+            id: string | null;
+            /**
+             * Exhibitor Lead Id
+             * Format: uuid
+             */
+            exhibitor_lead_id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Salutation */
+            salutation: string | null;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Job Title */
+            job_title: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ContactRowOut
+         * @description A PIC in the list of every PIC of an edition.
+         */
+        ContactRowOut: {
+            /** Id */
+            id: string | null;
+            /**
+             * Exhibitor Lead Id
+             * Format: uuid
+             */
+            exhibitor_lead_id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Salutation */
+            salutation: string | null;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Job Title */
+            job_title: string | null;
+            /** Version */
+            version: number;
+            /** Company Name */
+            company_name: string;
+            stage: components["schemas"]["SalesStage"];
+        };
+        /** ContactUpdateIn */
+        ContactUpdateIn: {
+            /** Salutation */
+            salutation?: ("Mr." | "Ms.") | null;
+            /** Name */
+            name: string;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+            /** Version */
+            version: number;
+        };
         /**
          * ContractFieldsIn
          * @description What the exhibitor fills in while the contract is DRAFT. Empty text clears a field.
          */
         ContractFieldsIn: {
+            /** Pic Salutation */
+            pic_salutation?: ("Mr." | "Ms.") | null;
             /** Pic Name */
             pic_name?: string | null;
+            /** Pic Job Title */
+            pic_job_title?: string | null;
+            /** Pic Phone */
+            pic_phone?: string | null;
             /** Company Address */
             company_address?: string | null;
             tax_id_type?: components["schemas"]["TaxIdType"] | null;
             /** Tax Id */
             tax_id?: string | null;
+            /** Country */
+            country?: string | null;
+            /** City */
+            city?: string | null;
+            /** Post Code */
+            post_code?: string | null;
+            /** Notification Email */
+            notification_email?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Intended Exhibits */
+            intended_exhibits?: string | null;
             /** Version */
             version: number;
+        };
+        /**
+         * ContractFormOut
+         * @description The rest of the Application and Contract Form: the lead's company details, and the booth
+         *     as the accepted quotation (or else the booth) describes it.
+         */
+        ContractFormOut: {
+            /** Email */
+            email: string;
+            /** Notification Email */
+            notification_email: string | null;
+            /** Website */
+            website: string | null;
+            /** Intended Exhibits */
+            intended_exhibits: string | null;
+            /** Country */
+            country: string | null;
+            /** City */
+            city: string | null;
+            /** Post Code */
+            post_code: string | null;
+            /** Stand Type */
+            stand_type?: string | null;
+            /** Stand Label */
+            stand_label?: string | null;
+            /** Width M */
+            width_m?: string | null;
+            /** Length M */
+            length_m?: string | null;
+            /** Area Sqm */
+            area_sqm?: string | null;
+            /** Stand Rate */
+            stand_rate?: string | null;
+            /** Raw Rate */
+            raw_rate?: string | null;
+            /** Discounts */
+            discounts?: components["schemas"]["FormDiscountOut"][];
+            /** Includes */
+            includes?: string | null;
         };
         /** ContractOut */
         ContractOut: {
@@ -4522,8 +4809,14 @@ export interface components {
             exhibitor_lead_id: string;
             /** Contract Number */
             contract_number: string | null;
+            /** Pic Salutation */
+            pic_salutation?: string | null;
             /** Pic Name */
             pic_name: string | null;
+            /** Pic Job Title */
+            pic_job_title?: string | null;
+            /** Pic Phone */
+            pic_phone?: string | null;
             /** Company Address */
             company_address: string | null;
             /** Tax Id Type */
@@ -4591,6 +4884,7 @@ export interface components {
             company_name: string;
             /** Booth Code */
             booth_code?: string | null;
+            form?: components["schemas"]["ContractFormOut"] | null;
         };
         /** ContractReopenIn */
         ContractReopenIn: {
@@ -4618,13 +4912,31 @@ export interface components {
          * @description Staff edit: the exhibitor's fields plus the booth price and the discount.
          */
         ContractUpdateIn: {
+            /** Pic Salutation */
+            pic_salutation?: ("Mr." | "Ms.") | null;
             /** Pic Name */
             pic_name?: string | null;
+            /** Pic Job Title */
+            pic_job_title?: string | null;
+            /** Pic Phone */
+            pic_phone?: string | null;
             /** Company Address */
             company_address?: string | null;
             tax_id_type?: components["schemas"]["TaxIdType"] | null;
             /** Tax Id */
             tax_id?: string | null;
+            /** Country */
+            country?: string | null;
+            /** City */
+            city?: string | null;
+            /** Post Code */
+            post_code?: string | null;
+            /** Notification Email */
+            notification_email?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Intended Exhibits */
+            intended_exhibits?: string | null;
             /** Version */
             version: number;
             /** Discount Amount */
@@ -5110,6 +5422,27 @@ export interface components {
          * @enum {string}
          */
         DeviceStatus: "PENDING" | "ACTIVE" | "REVOKED";
+        /**
+         * DiscountIn
+         * @description A percentage of the raw space cost, or a fixed amount.
+         */
+        DiscountIn: {
+            /** Label */
+            label: string;
+            /** Percent */
+            percent?: number | string | null;
+            /** Amount */
+            amount?: number | string | null;
+        };
+        /** DiscountOut */
+        DiscountOut: {
+            /** Label */
+            label: string;
+            /** Percent */
+            percent: string | null;
+            /** Amount */
+            amount: string;
+        };
         /** DownloadOut */
         DownloadOut: {
             /** Url */
@@ -5798,6 +6131,8 @@ export interface components {
         ExhibitorLeadCreateIn: {
             /** Company Name */
             company_name: string;
+            /** Salutation */
+            salutation?: ("Mr." | "Ms.") | null;
             /** Contact Name */
             contact_name: string;
             /** Email */
@@ -5812,6 +6147,26 @@ export interface components {
             budget_estimate?: number | string | null;
             /** Notes */
             notes?: string | null;
+            /** Exhibitor Code */
+            exhibitor_code?: string | null;
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Post Code */
+            post_code?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Fax */
+            fax?: string | null;
+            /** Notification Email */
+            notification_email?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Intended Exhibits */
+            intended_exhibits?: string | null;
             /** Lead Owner Id */
             lead_owner_id?: string | null;
             /**
@@ -5834,6 +6189,8 @@ export interface components {
             edition_id: string;
             /** Company Name */
             company_name: string;
+            /** Salutation */
+            salutation: string | null;
             /** Contact Name */
             contact_name: string;
             /** Email */
@@ -5850,6 +6207,26 @@ export interface components {
             budget_estimate: string | null;
             /** Notes */
             notes: string | null;
+            /** Exhibitor Code */
+            exhibitor_code: string | null;
+            /** Address */
+            address: string | null;
+            /** City */
+            city: string | null;
+            /** Post Code */
+            post_code: string | null;
+            /** Country */
+            country: string | null;
+            /** Fax */
+            fax: string | null;
+            /** Notification Email */
+            notification_email: string | null;
+            /** Job Title */
+            job_title: string | null;
+            /** Website */
+            website: string | null;
+            /** Intended Exhibits */
+            intended_exhibits: string | null;
             stage: components["schemas"]["SalesStage"];
             /** Lost Reason */
             lost_reason: string | null;
@@ -5890,6 +6267,8 @@ export interface components {
         ExhibitorLeadUpdateIn: {
             /** Company Name */
             company_name?: string | null;
+            /** Salutation */
+            salutation?: ("Mr." | "Ms.") | null;
             /** Contact Name */
             contact_name?: string | null;
             /** Email */
@@ -5904,6 +6283,26 @@ export interface components {
             budget_estimate?: number | string | null;
             /** Notes */
             notes?: string | null;
+            /** Exhibitor Code */
+            exhibitor_code?: string | null;
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Post Code */
+            post_code?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Fax */
+            fax?: string | null;
+            /** Notification Email */
+            notification_email?: string | null;
+            /** Job Title */
+            job_title?: string | null;
+            /** Website */
+            website?: string | null;
+            /** Intended Exhibits */
+            intended_exhibits?: string | null;
             /** Lead Owner Id */
             lead_owner_id?: string | null;
             /** Version */
@@ -6110,6 +6509,15 @@ export interface components {
             due_at?: string | null;
             /** Note */
             note?: string | null;
+        };
+        /** FormDiscountOut */
+        FormDiscountOut: {
+            /** Label */
+            label: string;
+            /** Percent */
+            percent: string | null;
+            /** Amount */
+            amount: string;
         };
         /**
          * FormOptionsIn
@@ -7551,6 +7959,17 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** Page[ContactRowOut] */
+        Page_ContactRowOut_: {
+            /** Items */
+            items: components["schemas"]["ContactRowOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** Page[DeviceOut] */
         Page_DeviceOut_: {
             /** Items */
@@ -8411,17 +8830,20 @@ export interface components {
             stand_rate?: number | string | null;
             /** Raw Rate */
             raw_rate?: number | string | null;
-            /** Discount Label */
-            discount_label?: string | null;
-            /**
-             * Discount Percent
-             * @default 0
-             */
-            discount_percent: number | string;
+            /** Discounts */
+            discounts?: components["schemas"]["DiscountIn"][];
             /** Vat */
             vat?: boolean | null;
+            /** Vat Amount */
+            vat_amount?: number | string | null;
+            /** Rounded Total */
+            rounded_total?: number | string | null;
             /** Terms */
-            terms?: components["schemas"]["TermIn-Input"][] | null;
+            terms?: components["schemas"]["QuotationTermIn"][] | null;
+            /** Title */
+            title?: string | null;
+            /** Sales Note */
+            sales_note?: string | null;
             /** Issued On */
             issued_on?: string | null;
             /** Recipient Company */
@@ -8471,12 +8893,14 @@ export interface components {
             stand_rate: string;
             /** Raw Rate */
             raw_rate: string;
-            /** Discount Label */
-            discount_label: string | null;
-            /** Discount Percent */
-            discount_percent: string;
+            /** Discounts */
+            discounts: components["schemas"]["DiscountOut"][];
             /** Vat Rate */
             vat_rate: string;
+            /** Vat Manual */
+            vat_manual: boolean;
+            /** Rounded Total */
+            rounded_total: string | null;
             /** Vat Base Num */
             vat_base_num: number;
             /** Vat Base Den */
@@ -8485,6 +8909,8 @@ export interface components {
             gross_amount: string;
             /** Discount Amount */
             discount_amount: string;
+            /** Rounding Amount */
+            rounding_amount: string;
             /** Cost Amount */
             cost_amount: string;
             /** Vat Amount */
@@ -8497,6 +8923,10 @@ export interface components {
             includes: string | null;
             /** Notes */
             notes: string | null;
+            /** Title */
+            title: string | null;
+            /** Sales Note */
+            sales_note: string | null;
             /**
              * Id
              * Format: uuid
@@ -8572,12 +9002,14 @@ export interface components {
             stand_rate: string;
             /** Raw Rate */
             raw_rate: string;
-            /** Discount Label */
-            discount_label: string | null;
-            /** Discount Percent */
-            discount_percent: string;
+            /** Discounts */
+            discounts: components["schemas"]["DiscountOut"][];
             /** Vat Rate */
             vat_rate: string;
+            /** Vat Manual */
+            vat_manual: boolean;
+            /** Rounded Total */
+            rounded_total: string | null;
             /** Vat Base Num */
             vat_base_num: number;
             /** Vat Base Den */
@@ -8586,6 +9018,8 @@ export interface components {
             gross_amount: string;
             /** Discount Amount */
             discount_amount: string;
+            /** Rounding Amount */
+            rounding_amount: string;
             /** Cost Amount */
             cost_amount: string;
             /** Vat Amount */
@@ -8598,12 +9032,30 @@ export interface components {
             includes: string | null;
             /** Notes */
             notes: string | null;
+            /** Title */
+            title: string | null;
+            /** Sales Note */
+            sales_note: string | null;
         };
         /**
          * QuotationStatus
          * @enum {string}
          */
         QuotationStatus: "ISSUED" | "SUPERSEDED" | "ACCEPTED" | "CANCELLED";
+        /**
+         * QuotationTermIn
+         * @description A term of one quotation: a percentage, or a fixed amount (owner request 2026-12-06).
+         */
+        QuotationTermIn: {
+            /** Label */
+            label: string;
+            /** Percent */
+            percent?: number | string | null;
+            /** Amount */
+            amount?: number | string | null;
+            /** Due On */
+            due_on?: string | null;
+        };
         /** Rate */
         "Rate-Input": {
             /** Currency */
@@ -9092,8 +9544,20 @@ export interface components {
             event_text?: string | null;
             /** Rates */
             rates?: components["schemas"]["Rate-Input"][];
+            /** Raw Includes */
+            raw_includes?: string | null;
             /** Shell Includes */
             shell_includes?: string | null;
+            /**
+             * Raw Min Sqm
+             * @default 18
+             */
+            raw_min_sqm: number | string;
+            /**
+             * Shell Min Sqm
+             * @default 9
+             */
+            shell_min_sqm: number | string;
             /**
              * Discount Label
              * @default Special Discount
@@ -9116,6 +9580,8 @@ export interface components {
             vat_base_den: number;
             /** Terms */
             terms?: components["schemas"]["TermIn-Input"][];
+            /** Term Schedules */
+            term_schedules?: components["schemas"]["TermSchedule-Input"][];
             /** Signer Name */
             signer_name?: string | null;
             /** Signer Title */
@@ -9151,8 +9617,14 @@ export interface components {
             event_text: string | null;
             /** Rates */
             rates: components["schemas"]["Rate-Output"][];
+            /** Raw Includes */
+            raw_includes: string | null;
             /** Shell Includes */
             shell_includes: string | null;
+            /** Raw Min Sqm */
+            raw_min_sqm: string;
+            /** Shell Min Sqm */
+            shell_min_sqm: string;
             /** Discount Label */
             discount_label: string;
             /** Vat Rate */
@@ -9163,6 +9635,8 @@ export interface components {
             vat_base_den: number;
             /** Terms */
             terms: components["schemas"]["TermIn-Output"][];
+            /** Term Schedules */
+            term_schedules: components["schemas"]["TermSchedule-Output"][];
             /** Signer Name */
             signer_name: string | null;
             /** Signer Title */
@@ -9174,6 +9648,27 @@ export interface components {
             has_signature: boolean;
             /** Version */
             version?: number | null;
+        };
+        /** SignerIn */
+        SignerIn: {
+            /** Name */
+            name: string;
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * SignerOut
+         * @description The caller's own quotation signer; `ready` once there is a name and a signature.
+         */
+        SignerOut: {
+            /** Name */
+            name: string | null;
+            /** Title */
+            title: string | null;
+            /** Has Signature */
+            has_signature: boolean;
+            /** Ready */
+            ready: boolean;
         };
         /** SmtpConfig */
         SmtpConfig: {
@@ -9326,9 +9821,11 @@ export interface components {
         };
         /**
          * StandType
+         * @description Raw space (floor only) or shell scheme, by how many sides are open (owner request
+         *     2026-12-07). RAW and SHELL are the older two, kept for quotations made with them.
          * @enum {string}
          */
-        StandType: "RAW" | "SHELL";
+        StandType: "RAW_ONE_SIDE" | "RAW_TWO_SIDE" | "RAW_THREE_SIDE" | "RAW_ISLAND" | "SHELL_ONE_SIDE" | "SHELL_TWO_SIDE" | "SHELL_THREE_SIDE" | "SHELL_ISLAND" | "RAW" | "SHELL";
         /** SyncIn */
         SyncIn: {
             /** Items */
@@ -9548,6 +10045,39 @@ export interface components {
             due_on: string | null;
             /** Amount */
             amount: string;
+            /**
+             * Fixed
+             * @default false
+             */
+            fixed: boolean;
+            /** Share */
+            share?: string | null;
+        };
+        /**
+         * TermSchedule
+         * @description Terms for quotations dated on or after `starts_on`.
+         */
+        "TermSchedule-Input": {
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Terms */
+            terms: components["schemas"]["TermIn-Input"][];
+        };
+        /**
+         * TermSchedule
+         * @description Terms for quotations dated on or after `starts_on`.
+         */
+        "TermSchedule-Output": {
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Terms */
+            terms: components["schemas"]["TermIn-Output"][];
         };
         /** TestEmailAccepted */
         TestEmailAccepted: {
@@ -12525,6 +13055,205 @@ export interface operations {
             };
         };
     };
+    list_contacts_api_v1_exhibitor_contacts_get: {
+        parameters: {
+            query: {
+                page?: number;
+                page_size?: number;
+                edition_id: string;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ContactRowOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lead_contacts_api_v1_exhibitor_leads__lead_id__contacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_contact_api_v1_exhibitor_leads__lead_id__contacts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_contact_api_v1_exhibitor_contacts__contact_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_contact_api_v1_exhibitor_contacts__contact_id__delete: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_primary_contact_api_v1_exhibitor_contacts__contact_id__make_primary_post: {
+        parameters: {
+            query: {
+                version: number;
+            };
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lead_owners_api_v1_exhibitor_leads_owners_get: {
         parameters: {
             query: {
@@ -13080,6 +13809,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contract_form_api_v1_exhibitor_leads__lead_id__contract_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Application and Contract Form */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -13691,6 +14452,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_contract_form_api_v1_portal_exhibitors__lead_id__contract_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Application and Contract Form */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -15732,6 +16525,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_signer_api_v1_quotation_signer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignerOut"];
+                };
+            };
+        };
+    };
+    save_my_signer_api_v1_quotation_signer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_signature_api_v1_quotation_signer_signature_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_my_signature_api_v1_quotation_signer_signature_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_set_my_signature_api_v1_quotation_signer_signature_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignerOut"];
                 };
             };
             /** @description Validation Error */

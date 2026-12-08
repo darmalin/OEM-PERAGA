@@ -1,10 +1,11 @@
-import { api, ApiError, call, type Schemas, upload } from "@ems/api";
+import { api, ApiError, call, type Schemas } from "@ems/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Trash2, Upload } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { type QuotationSettings, quotationSettingsQuery } from "@/features/quotations/queries";
+import { STANDS, standLabel } from "@/features/quotations/stands";
 import { can, useMe } from "@/lib/auth";
 import { useEdition } from "@/lib/edition";
 import { notifyError, notifySuccess } from "@/lib/notify";
@@ -17,13 +18,12 @@ import { ErrorState, FormSkeleton, NoAccess, NoEdition } from "@/ui/states";
 export const Route = createFileRoute("/app/quotation-settings/")({ component: QuotationSettingsPage });
 
 /** The rate grid: one rate per currency and stand type; an empty box means "no rate". */
-const RATE_CELLS = [
-  ["IDR", "RAW", "Raw Space (IDR)"],
-  ["IDR", "SHELL", "Shell Scheme (IDR)"],
-  ["USD", "RAW", "Raw Space (USD)"],
-  ["USD", "SHELL", "Shell Scheme (USD)"],
-] as const;
+const CURRENCIES = ["IDR", "USD"] as const;
+const RATE_CELLS = CURRENCIES.flatMap((cur) => STANDS.map((stand) => [cur, stand] as const));
 const NUMBER = /^\d+(\.\d{1,2})?$/;
+// The Application and Contract Form's wording, used when a box is left empty.
+const DEFAULT_RAW_INCLUDES = "Floor space, listing in show directory and visitor invitation flyers.";
+const DEFAULT_SHELL_INCLUDES = "Wall panels, fascia with company's name, lighting, power point, carpet, lockable cabinet, chairs, round table, wastepaper basket, listing in directory, visitor invitation flyers and booth cleaning.";
 
 interface Values {
   code: string;
@@ -33,15 +33,35 @@ interface Values {
   letter_name: string;
   event_text: string;
   rates: Record<string, string>;
+  raw_includes: string;
   shell_includes: string;
+  raw_min_sqm: string;
+  shell_min_sqm: string;
   discount_label: string;
   vat_rate: string;
   vat_base_num: string;
   vat_base_den: string;
-  terms: { label: string; percent: string; due_on: string }[];
-  signer_name: string;
-  signer_title: string;
+  terms: TermRow[];
+  schedules: { starts_on: string; terms: TermRow[] }[];
 }
+
+interface TermRow {
+  label: string;
+  percent: string;
+  due_on: string;
+}
+
+const termRows = (terms: { label: string; percent: string; due_on?: string | null }[]): TermRow[] =>
+  terms.map((t) => ({ label: t.label, percent: String(Number(t.percent)), due_on: t.due_on ?? "" }));
+
+function termError(terms: TermRow[]): string | null {
+  const total = terms.reduce((s, t) => s + Number(t.percent || 0), 0);
+  if (terms.some((t) => !t.label.trim() || !NUMBER.test(t.percent))) return "Each term needs a name and a percentage.";
+  if (Math.round(total * 100) !== 10000) return `The terms add up to ${total}%, not 100%.`;
+  return null;
+}
+
+const termBody = (terms: TermRow[]) => terms.map((t) => ({ label: t.label.trim(), percent: t.percent, due_on: t.due_on || null }));
 
 function toValues(s: QuotationSettings): Values {
   return {
@@ -52,14 +72,16 @@ function toValues(s: QuotationSettings): Values {
     letter_name: s.letter_name ?? "",
     event_text: s.event_text ?? "",
     rates: Object.fromEntries(s.rates.map((r) => [`${r.currency}:${r.stand_type}`, String(Number(r.rate))])),
+    raw_includes: s.raw_includes ?? "",
     shell_includes: s.shell_includes ?? "",
+    raw_min_sqm: String(Number(s.raw_min_sqm)),
+    shell_min_sqm: String(Number(s.shell_min_sqm)),
     discount_label: s.discount_label,
     vat_rate: String(Number(s.vat_rate)),
     vat_base_num: String(s.vat_base_num),
     vat_base_den: String(s.vat_base_den),
-    terms: s.terms.map((t) => ({ label: t.label, percent: String(Number(t.percent)), due_on: t.due_on ?? "" })),
-    signer_name: s.signer_name ?? "",
-    signer_title: s.signer_title ?? "",
+    terms: termRows(s.terms),
+    schedules: s.term_schedules.map((x) => ({ starts_on: x.starts_on, terms: termRows(x.terms) })),
   };
 }
 
@@ -84,8 +106,6 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
   const [v, setV] = useState<Values>(() => toValues(settings));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [fileBusy, setFileBusy] = useState(false);
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((s) => ({ ...s, [k]: value }));
 
   const save = async () => {
@@ -96,9 +116,15 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
       const x = v.rates[`${cur}:${stand}`] ?? "";
       if (x && !NUMBER.test(x)) e[`rate:${cur}:${stand}`] = "Enter a number, e.g. 4850000.";
     }
-    const total = v.terms.reduce((s, t) => s + Number(t.percent || 0), 0);
-    if (v.terms.some((t) => !t.label.trim() || !NUMBER.test(t.percent))) e.terms = "Each term needs a name and a percentage.";
-    else if (Math.round(total * 100) !== 10000) e.terms = `The terms add up to ${total}%, not 100%.`;
+    for (const k of ["raw_min_sqm", "shell_min_sqm"] as const) {
+      if (v[k] && !NUMBER.test(v[k])) e[k] = "Enter a number, e.g. 18.";
+    }
+    const terms = termError(v.terms);
+    if (terms) e.terms = terms;
+    v.schedules.forEach((x, i) => {
+      const problem = !x.starts_on ? "Choose the date these terms start." : termError(x.terms);
+      if (problem) e[`schedule:${i}`] = problem;
+    });
     setErrors(e);
     if (Object.keys(e).length) return;
     const body: Schemas["SettingsIn"] = {
@@ -109,14 +135,19 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
       letter_name: v.letter_name.trim() || null,
       event_text: v.event_text.trim() || null,
       rates: RATE_CELLS.filter(([cur, stand]) => v.rates[`${cur}:${stand}`]).map(([cur, stand]) => ({ currency: cur, stand_type: stand, rate: v.rates[`${cur}:${stand}`] ?? "0" })),
+      raw_includes: v.raw_includes.trim() || null,
       shell_includes: v.shell_includes.trim() || null,
+      raw_min_sqm: v.raw_min_sqm || "0",
+      shell_min_sqm: v.shell_min_sqm || "0",
       discount_label: v.discount_label.trim() || "Special Discount",
       vat_rate: v.vat_rate || "0",
       vat_base_num: Number(v.vat_base_num),
       vat_base_den: Number(v.vat_base_den),
-      terms: v.terms.map((t) => ({ label: t.label.trim(), percent: t.percent, due_on: t.due_on || null })),
-      signer_name: v.signer_name.trim() || null,
-      signer_title: v.signer_title.trim() || null,
+      terms: termBody(v.terms),
+      term_schedules: v.schedules.map((x) => ({ starts_on: x.starts_on, terms: termBody(x.terms) })),
+      // Kept as they were: each sales person now signs their own quotations.
+      signer_name: settings.signer_name,
+      signer_title: settings.signer_title,
       version: settings.exists ? settings.version : null,
     };
     setBusy(true);
@@ -129,23 +160,6 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
       notifyError(err);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const sendSignature = async () => {
-    if (!file || !settings.exists || settings.version == null) return;
-    setFileBusy(true);
-    try {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("version", String(settings.version));
-      const out = await upload<QuotationSettings>(`/api/v1/editions/${editionId}/quotation-settings/signature`, form);
-      queryClient.setQueryData(quotationSettingsQuery(editionId).queryKey, out);
-      notifySuccess("Signature saved");
-    } catch (err) {
-      notifyError(err);
-    } finally {
-      setFileBusy(false);
     }
   };
 
@@ -174,14 +188,46 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
         </FieldGrid>
       </Section>
       <Section title="Rates per sqm">
-        <FieldGrid>
-          {RATE_CELLS.map(([cur, stand, text]) => (
-            <Field key={`${cur}:${stand}`} label={text} error={errors[`rate:${cur}:${stand}`]} help={cur === "USD" && stand === "RAW" ? "Empty: no USD quotations." : undefined}>
-              {(p) => <Input {...p} inputMode="decimal" value={v.rates[`${cur}:${stand}`] ?? ""} onChange={(e) => set("rates", { ...v.rates, [`${cur}:${stand}`]: e.target.value.trim() })} />}
-            </Field>
-          ))}
-          <Field label="Shell Scheme Includes" className="md:col-span-2" help="Printed under the shell scheme cost.">
-            {(p) => <Input {...p} value={v.shell_includes} maxLength={1000} onChange={(e) => set("shell_includes", e.target.value)} />}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-[13px]">
+            <caption className="sr-only">Rate per sqm by stand type and currency</caption>
+            <thead>
+              <tr className="text-left text-label">
+                <th scope="col" className="pb-2 pr-3 font-normal">Stand</th>
+                {CURRENCIES.map((cur) => <th key={cur} scope="col" className="pb-2 pr-3 font-normal">{cur}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {STANDS.map((stand) => (
+                <tr key={stand}>
+                  <th scope="row" className="py-1 pr-3 text-left font-normal">{standLabel(stand)}</th>
+                  {CURRENCIES.map((cur) => {
+                    const key = `${cur}:${stand}`;
+                    return (
+                      <td key={cur} className="py-1 pr-3 align-top">
+                        <Input aria-label={`${standLabel(stand)} (${cur})`} inputMode="decimal" value={v.rates[key] ?? ""} onChange={(e) => set("rates", { ...v.rates, [key]: e.target.value.trim() })} />
+                        {errors[`rate:${key}`] ? <p className="mt-1 text-[12px] text-required">{errors[`rate:${key}`]}</p> : null}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-[12px] text-label">An empty box: no quotation of that stand in that currency. A percent discount is a share of the raw space rate with the same open sides.</p>
+        <FieldGrid className="mt-4">
+          <Field label="Raw Space Includes" className="md:col-span-2 lg:col-span-3" help="Printed under the raw space cost.">
+            {(p) => <Textarea {...p} rows={2} value={v.raw_includes} placeholder={DEFAULT_RAW_INCLUDES} maxLength={1000} onChange={(e) => set("raw_includes", e.target.value)} />}
+          </Field>
+          <Field label="Shell Scheme Includes" className="md:col-span-2 lg:col-span-3" help="Printed under the shell scheme cost.">
+            {(p) => <Textarea {...p} rows={2} value={v.shell_includes} placeholder={DEFAULT_SHELL_INCLUDES} maxLength={1000} onChange={(e) => set("shell_includes", e.target.value)} />}
+          </Field>
+          <Field label="Smallest Raw Space (sqm)" help="0: any size." error={errors.raw_min_sqm}>
+            {(p) => <Input {...p} inputMode="decimal" value={v.raw_min_sqm} onChange={(e) => set("raw_min_sqm", e.target.value.trim())} />}
+          </Field>
+          <Field label="Smallest Shell Scheme (sqm)" help="0: any size." error={errors.shell_min_sqm}>
+            {(p) => <Input {...p} inputMode="decimal" value={v.shell_min_sqm} onChange={(e) => set("shell_min_sqm", e.target.value.trim())} />}
           </Field>
         </FieldGrid>
       </Section>
@@ -195,40 +241,54 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
           </div>
         </FieldGrid>
       </Section>
-      <Section title="Default Terms of Payment">
-        <div className="flex flex-col gap-3">
-          {v.terms.map((t, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,1fr)_96px_160px_auto] items-end gap-3 max-sm:grid-cols-2">
-              <Field label={`Term ${i + 1}`}>{(p) => <Input {...p} value={t.label} maxLength={60} onChange={(e) => set("terms", v.terms.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />}</Field>
-              <Field label="%">{(p) => <Input {...p} inputMode="decimal" value={t.percent} onChange={(e) => set("terms", v.terms.map((x, j) => (j === i ? { ...x, percent: e.target.value.trim() } : x)))} />}</Field>
-              <Field label="Date">{(p) => <Input {...p} type="date" value={t.due_on} onChange={(e) => set("terms", v.terms.map((x, j) => (j === i ? { ...x, due_on: e.target.value } : x)))} />}</Field>
-              <Button variant="ghost" aria-label={`Remove term ${i + 1}`} disabled={v.terms.length === 1} onClick={() => set("terms", v.terms.filter((_, j) => j !== i))}><Trash2 aria-hidden /></Button>
+      <Section title="Terms of Payment">
+        <TermsEditor title="From the start" terms={v.terms} error={errors.terms} onChange={(terms) => set("terms", terms)} />
+        {v.schedules.map((x, i) => (
+          <div key={i} className="mt-6 border-t border-line pt-4">
+            <div className="mb-3 flex items-end gap-3">
+              <Field label="Applies from" help="Quotations dated on or after this date use these terms.">
+                {(p) => <Input {...p} type="date" value={x.starts_on} onChange={(e) => set("schedules", v.schedules.map((y, j) => (j === i ? { ...y, starts_on: e.target.value } : y)))} />}
+              </Field>
+              <Button variant="ghost" aria-label={`Remove the terms from ${x.starts_on || "this date"}`} onClick={() => set("schedules", v.schedules.filter((_, j) => j !== i))}><Trash2 aria-hidden /></Button>
             </div>
-          ))}
-          {errors.terms ? <p className="text-[12px] text-required">{errors.terms}</p> : null}
-          <div><Button variant="ghost" size="sm" disabled={v.terms.length >= 10} onClick={() => set("terms", [...v.terms, { label: "", percent: "", due_on: "" }])}><Plus aria-hidden />Add Term</Button></div>
+            <TermsEditor terms={x.terms} error={errors[`schedule:${i}`]} onChange={(terms) => set("schedules", v.schedules.map((y, j) => (j === i ? { ...y, terms } : y)))} />
+          </div>
+        ))}
+        <div className="mt-4">
+          <Button variant="ghost" size="sm" disabled={v.schedules.length >= 5} onClick={() => set("schedules", [...v.schedules, { starts_on: "", terms: [{ label: "", percent: "100", due_on: "" }] }])}>
+            <Plus aria-hidden />Add Terms From a Date
+          </Button>
+          <p className="mt-1 text-[12px] text-label">E.g. 80% and 20% for applications after 1 November, 100% after 1 February.</p>
         </div>
       </Section>
       <Section title="Signed By">
-        <FieldGrid>
-          <Field label="Name">{(p) => <Input {...p} value={v.signer_name} maxLength={200} onChange={(e) => set("signer_name", e.target.value)} />}</Field>
-          <Field label="Title">{(p) => <Input {...p} value={v.signer_title} maxLength={200} onChange={(e) => set("signer_title", e.target.value)} />}</Field>
-          <Field label="Signature Image" help={settings.exists ? "PNG or JPEG, up to 2 MB. New quotations print it." : "Save the settings first."}>
-            {(p) => (
-              <div className="flex gap-2">
-                <Input {...p} type="file" accept="image/png,image/jpeg" disabled={!settings.exists} className="min-w-0 py-1.5" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                <Button disabled={!file} loading={fileBusy} onClick={() => void sendSignature()}><Upload aria-hidden />Upload</Button>
-              </div>
-            )}
-          </Field>
-        </FieldGrid>
-        {settings.has_signature ? (
-          <img src={`/api/v1/editions/${editionId}/quotation-settings/signature?v=${settings.version ?? 0}`} alt="Current signature" className="mt-4 h-16 rounded-[8px] border border-line bg-white object-contain p-1" />
-        ) : null}
+        <p className="text-[13px] text-muted">
+          Each sales person signs their own quotations with the name, title, and signature in{" "}
+          <Link to="/app/my-signature" className="font-medium underline">My Signature</Link>.
+        </p>
       </Section>
       <FormActions>
         <Button variant="primary" loading={busy} onClick={() => void save()}>Save Settings</Button>
       </FormActions>
     </Panel>
+  );
+}
+
+function TermsEditor({ title, terms, error, onChange }: { title?: string; terms: TermRow[]; error?: string; onChange: (terms: TermRow[]) => void }) {
+  const change = (i: number, patch: Partial<TermRow>) => onChange(terms.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <div className="flex flex-col gap-3">
+      {title ? <p className="text-[13px] font-medium">{title}</p> : null}
+      {terms.map((t, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_96px_160px_auto] items-end gap-3 max-sm:grid-cols-2">
+          <Field label={`Term ${i + 1}`}>{(p) => <Input {...p} value={t.label} maxLength={60} onChange={(e) => change(i, { label: e.target.value })} />}</Field>
+          <Field label="%">{(p) => <Input {...p} inputMode="decimal" value={t.percent} onChange={(e) => change(i, { percent: e.target.value.trim() })} />}</Field>
+          <Field label="Date">{(p) => <Input {...p} type="date" value={t.due_on} onChange={(e) => change(i, { due_on: e.target.value })} />}</Field>
+          <Button variant="ghost" aria-label={`Remove term ${i + 1}`} disabled={terms.length === 1} onClick={() => onChange(terms.filter((_, j) => j !== i))}><Trash2 aria-hidden /></Button>
+        </div>
+      ))}
+      {error ? <p className="text-[12px] text-required">{error}</p> : null}
+      <div><Button variant="ghost" size="sm" disabled={terms.length >= 10} onClick={() => onChange([...terms, { label: "", percent: "", due_on: "" }])}><Plus aria-hidden />Add Term</Button></div>
+    </div>
   );
 }

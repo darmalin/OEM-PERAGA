@@ -1,6 +1,7 @@
 """Quotations: settings per edition, numbering, preview, create, history, cancel
 (docs/EXHIBITOR_QUOTATIONS.md, Phase 2)."""
 
+import re
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -26,15 +27,27 @@ from app.modules.exhibitors.models import ExhibitorLead
 from app.modules.exhibitors.rules import SalesStage
 from app.modules.identity.models import User
 from app.modules.quotations import pdf
-from app.modules.quotations.models import ExhibitorQuotation, QuotationCounter, QuotationSettings
+from app.modules.quotations.models import (
+    ExhibitorQuotation,
+    QuotationCounter,
+    QuotationSettings,
+    QuotationSigner,
+)
 from app.modules.quotations.rules import (
+    DEFAULT_RAW_INCLUDES,
+    DEFAULT_RAW_MIN_SQM,
     DEFAULT_SHELL_INCLUDES,
+    DEFAULT_SHELL_MIN_SQM,
     DEFAULT_TERMS,
+    Discount,
     QuotationStatus,
     StandType,
     Term,
     compute,
+    is_shell,
     quotation_number,
+    raw_of,
+    terms_for,
 )
 from app.modules.quotations.schemas import (
     QuotationAcceptIn,
@@ -44,6 +57,8 @@ from app.modules.quotations.schemas import (
     QuotationPreviewOut,
     SettingsIn,
     SettingsOut,
+    SignerIn,
+    SignerOut,
     TermIn,
     TermOut,
 )
@@ -57,7 +72,8 @@ SETTINGS_ENTITY = "quotation_settings"
 AUDIT_FIELDS = ("number", "status", "total_amount", "currency", "replaces_id", "cancel_reason")
 SETTINGS_AUDIT_FIELDS = (
     "code", "company_code", "start_number", "place", "letter_name", "event_text", "rates",
-    "shell_includes", "discount_label", "vat_rate", "vat_base_num", "vat_base_den", "terms",
+    "raw_includes", "shell_includes", "raw_min_sqm", "shell_min_sqm", "discount_label",
+    "vat_rate", "vat_base_num", "vat_base_den", "terms", "term_schedules",
     "signer_name", "signer_title",
 )  # fmt: skip
 
@@ -105,12 +121,16 @@ async def _settings_out(
             letter_name=edition.name,
             event_text=None,
             rates=[],
+            raw_includes=DEFAULT_RAW_INCLUDES,
             shell_includes=DEFAULT_SHELL_INCLUDES,
+            raw_min_sqm=DEFAULT_RAW_MIN_SQM,
+            shell_min_sqm=DEFAULT_SHELL_MIN_SQM,
             discount_label="Special Discount",
             vat_rate=Decimal(12),
             vat_base_num=11,
             vat_base_den=12,
             terms=[TermIn.model_validate(t) for t in _default_terms()],
+            term_schedules=[],
             signer_name=None,
             signer_title=None,
         )
@@ -169,12 +189,19 @@ async def save_settings(
             {"currency": r.currency, "stand_type": str(r.stand_type), "rate": str(r.rate)}
             for r in data.rates
         ],
+        "raw_includes": clean_text(data.raw_includes),
         "shell_includes": clean_text(data.shell_includes),
+        "raw_min_sqm": data.raw_min_sqm,
+        "shell_min_sqm": data.shell_min_sqm,
         "discount_label": data.discount_label.strip(),
         "vat_rate": data.vat_rate,
         "vat_base_num": data.vat_base_num,
         "vat_base_den": data.vat_base_den,
         "terms": _jsonable_terms(data.terms),
+        "term_schedules": [
+            {"starts_on": t.starts_on.isoformat(), "terms": _jsonable_terms(t.terms)}
+            for t in sorted(data.term_schedules, key=lambda t: t.starts_on)
+        ],
         "signer_name": clean_text(data.signer_name),
         "signer_title": clean_text(data.signer_title),
     }
@@ -274,38 +301,54 @@ async def _build(
         errors["stand_rate"] = f"No {data.stand_type.lower()} rate in {currency} in the settings."
     raw_rate = data.raw_rate
     if raw_rate is None:
+        raw_stand = raw_of(data.stand_type)
         raw_rate = (
-            stand_rate
-            if data.stand_type == StandType.RAW
-            else _rate(settings, currency, StandType.RAW)
+            stand_rate if raw_stand == data.stand_type else _rate(settings, currency, raw_stand)
         )
-    if raw_rate is None and data.discount_percent > 0:
+    shell = is_shell(data.stand_type)
+    minimum = settings.shell_min_sqm if shell else settings.raw_min_sqm
+    size = area
+    if size is None:
+        size = (data.width_m or Decimal(0)) * (data.length_m or Decimal(0))
+    if minimum and size < minimum:
+        kind = "shell scheme" if shell else "raw space"
+        errors["area_sqm"] = f"A {kind} stand is at least {minimum.normalize():f} sqm."
+    if raw_rate is None and any(d.percent is not None for d in data.discounts):
         errors["raw_rate"] = f"No raw space rate in {currency} for the discount."
     if errors:
         raise ValidationFailed(fields=errors)
     assert stand_rate is not None  # noqa: S101 - checked above
 
+    issued_on = data.issued_on or _today(edition)
     vat_on = data.vat if data.vat is not None else currency == "IDR"
     vat_rate = settings.vat_rate if vat_on else Decimal(0)
-    term_rows = (
-        _jsonable_terms(data.terms)
-        if data.terms is not None
-        else (
-            settings.terms
-            or [
-                {"label": t["label"], "percent": str(t["percent"]), "due_on": None}
-                for t in DEFAULT_TERMS
-            ]
-        )
-    )
+    vat_manual = vat_on and data.vat_amount is not None
+    if data.terms is not None:
+        term_rows: list[dict[str, Any]] = [
+            {
+                "label": t.label.strip(),
+                "percent": None if t.percent is None else str(t.percent),
+                "amount": None if t.amount is None else str(t.amount),
+                "due_on": t.due_on and t.due_on.isoformat(),
+            }
+            for t in data.terms
+        ]
+    else:
+        default = settings.terms or [
+            {"label": t["label"], "percent": str(t["percent"]), "due_on": None}
+            for t in DEFAULT_TERMS
+        ]
+        term_rows = terms_for(default, settings.term_schedules, issued_on)
     terms = [
         Term(
             t["label"],
-            Decimal(str(t["percent"])),
+            None if t.get("percent") is None else Decimal(str(t["percent"])),
             date.fromisoformat(t["due_on"]) if t["due_on"] else None,
+            None if t.get("amount") is None else Decimal(str(t["amount"])),
         )
         for t in term_rows
     ]
+    discounts = [Discount(d.label.strip(), d.percent, d.amount) for d in data.discounts]
     amounts = compute(
         width_m=data.width_m,
         length_m=data.length_m,
@@ -313,27 +356,51 @@ async def _build(
         complimentary_sqm=data.complimentary_sqm,
         stand_rate=stand_rate,
         raw_rate=raw_rate or Decimal(0),
-        discount_percent=data.discount_percent,
+        discounts=discounts,
         vat_rate=vat_rate,
         vat_base_num=settings.vat_base_num,
         vat_base_den=settings.vat_base_den,
+        vat_amount=data.vat_amount if vat_manual else None,
+        rounded_total=data.rounded_total,
         terms=terms,
     )
     if amounts.charged_sqm <= 0 or data.complimentary_sqm >= amounts.area_sqm:
         raise ValidationFailed(
             fields={"complimentary_sqm": "The complimentary space must be less than the total."}
         )
+    if amounts.discount_amount > amounts.gross_amount:
+        errors["discounts"] = "The discounts are more than the space cost."
+    elif amounts.cost_amount < 0:
+        field = "rounded_total" if data.rounded_total is not None else "vat_amount"
+        errors[field] = "Leaves a negative cost; check the VAT and the rounded total."
+    fixed_total = sum((t.amount or Decimal(0) for t in terms if t.percent is None), Decimal(0))
+    if terms and all(t.percent is None for t in terms):
+        if fixed_total != amounts.total_amount:
+            errors["terms"] = (
+                f"The term amounts add up to {fixed_total:,.2f}, "
+                f"not the total of {amounts.total_amount:,.2f}."
+            )
+    elif fixed_total > amounts.total_amount:
+        errors["terms"] = "The fixed term amounts are more than the total."
+    if errors:
+        raise ValidationFailed(fields=errors)
 
     contract = await exhibitors_repo.get_contract(session, lead.id)
     includes = data.includes
-    if includes is None and data.stand_type == StandType.SHELL:
-        includes = settings.shell_includes or DEFAULT_SHELL_INCLUDES
+    if includes is None:
+        includes = (
+            settings.shell_includes or DEFAULT_SHELL_INCLUDES
+            if shell
+            else settings.raw_includes or DEFAULT_RAW_INCLUDES
+        )
     values: dict[str, Any] = {
-        "issued_on": data.issued_on or _today(edition),
+        "issued_on": issued_on,
         "recipient_company": clean_text(data.recipient_company) or lead.company_name,
         "recipient_address": clean_text(data.recipient_address)
-        or (contract.company_address if contract else None),
-        "attention": clean_text(data.attention) or lead.contact_name,
+        or (contract.company_address if contract else None)
+        or lead.address,
+        "attention": clean_text(data.attention)
+        or " ".join(x for x in (lead.salutation, lead.contact_name) if x),
         "stand_type": str(data.stand_type),
         "currency": currency,
         "booth_id": data.booth_id,
@@ -345,23 +412,43 @@ async def _build(
         "charged_sqm": amounts.charged_sqm,
         "stand_rate": stand_rate,
         "raw_rate": raw_rate or Decimal(0),
-        "discount_label": (clean_text(data.discount_label) or settings.discount_label)
-        if data.discount_percent > 0
-        else None,
-        "discount_percent": data.discount_percent,
+        "discounts": [
+            {
+                "label": d.label,
+                "percent": None if d.percent is None else str(d.percent),
+                "amount": str(a),
+            }
+            for d, a in zip(discounts, amounts.discount_amounts, strict=True)
+        ],
+        # The first discount, for readers of the older single-discount columns.
+        "discount_label": discounts[0].label if discounts else None,
+        "discount_percent": (discounts[0].percent or Decimal(0)) if discounts else Decimal(0),
         "vat_rate": vat_rate,
+        "vat_manual": vat_manual,
+        "rounded_total": data.rounded_total,
         "vat_base_num": settings.vat_base_num,
         "vat_base_den": settings.vat_base_den,
         "gross_amount": amounts.gross_amount,
         "discount_amount": amounts.discount_amount,
+        "rounding_amount": amounts.rounding_amount,
         "cost_amount": amounts.cost_amount,
         "vat_amount": amounts.vat_amount,
         "total_amount": amounts.total_amount,
         "terms": [
-            t | {"amount": str(a)} for t, a in zip(term_rows, amounts.term_amounts, strict=True)
+            {
+                "label": t["label"],
+                "percent": str(p),
+                "due_on": t["due_on"],
+                "amount": str(a),
+                "fixed": t.get("percent") is None,
+                "share": t.get("percent"),  # as typed: of what the fixed terms leave
+            }
+            for t, a, p in zip(term_rows, amounts.term_amounts, amounts.term_percents, strict=True)
         ],
         "includes": clean_text(includes),
         "notes": clean_text(data.notes),
+        "title": clean_text(data.title),
+        "sales_note": clean_text(data.sales_note),
     }
     return values, settings, edition
 
@@ -430,6 +517,11 @@ async def create(
     lead = await _lead(session, ctx, lead_id, WRITE, for_update=True)
     _check_stage(lead)
     await exhibitions_service.ensure_writable(session, lead.edition_id)
+    signer = await session.get(QuotationSigner, ctx.user.id)
+    if signer is None or signer.signature_key is None:
+        raise ValidationFailed(
+            "Add your signature before making a quotation.", code="SIGNATURE_REQUIRED"
+        )
     values, settings, _edition = await _build(session, lead, data)
     replaced: ExhibitorQuotation | None = None
     if data.replaces_id is not None:
@@ -452,9 +544,10 @@ async def create(
             "place": settings.place,
             "letter_name": settings.letter_name,
             "event_text": settings.event_text,
-            "signer_name": settings.signer_name,
-            "signer_title": settings.signer_title,
-            "signature_key": settings.signature_key,
+            # The sales person who made it signs it (owner request 2026-12-07).
+            "signer_name": signer.name,
+            "signer_title": signer.title,
+            "signature_key": signer.signature_key,
         },
         created_by=actor,
         updated_by=actor,
@@ -658,6 +751,81 @@ async def signature(session: AsyncSession, ctx: AuthContext, edition_id: uuid.UU
     return data
 
 
+# --- the sales person's own signer (owner request 2026-12-07) ----------------------------
+
+
+def _signer_out(row: QuotationSigner | None) -> SignerOut:
+    if row is None:
+        return SignerOut(name=None, title=None, has_signature=False, ready=False)
+    return SignerOut(
+        name=row.name,
+        title=row.title,
+        has_signature=row.signature_key is not None,
+        ready=row.signature_key is not None,
+    )
+
+
+async def my_signer(session: AsyncSession, ctx: AuthContext) -> SignerOut:
+    return _signer_out(await session.get(QuotationSigner, ctx.user.id))
+
+
+async def save_my_signer(session: AsyncSession, ctx: AuthContext, data: SignerIn) -> SignerOut:
+    row = await session.get(QuotationSigner, ctx.user.id, with_for_update=True)
+    if row is None:
+        row = QuotationSigner(user_id=ctx.user.id, name=data.name.strip())
+        session.add(row)
+    row.name = data.name.strip()
+    row.title = clean_text(data.title)
+    await session.flush()
+    await audit.record(
+        session,
+        entity_type="quotation_signer",
+        entity_id=ctx.user.id,
+        action="update",
+        after={"name": row.name, "title": row.title},
+    )
+    return _signer_out(row)
+
+
+async def set_my_signature(
+    session: AsyncSession, ctx: AuthContext, *, content_type: str | None, data: bytes
+) -> SignerOut:
+    """A PNG or JPEG. New quotations print it; made ones keep the one they were made with."""
+    row = await session.get(QuotationSigner, ctx.user.id, with_for_update=True)
+    if row is None:
+        raise ValidationFailed("Save your name first.", code="SIGNER_MISSING")
+    magic = _IMAGES.get(content_type or "")
+    if magic is None or not data.startswith(magic):
+        raise ValidationFailed(fields={"file": "Only PNG or JPEG images are accepted."})
+    if len(data) > SIGNATURE_MAX_BYTES:
+        raise ValidationFailed(fields={"file": "File is too large."}, code="FILE_TOO_LARGE")
+    if not pdf.readable_image(data):
+        raise ValidationFailed(fields={"file": "The image cannot be read."})
+    assert content_type is not None  # noqa: S101 - checked above
+    key = new_object_key(".png" if content_type == "image/png" else ".jpg")
+    await run_in_threadpool(
+        get_storage().put, app_settings().s3_bucket_quotations, key, data, content_type
+    )
+    row.signature_key = key
+    await session.flush()
+    await audit.record(
+        session,
+        entity_type="quotation_signer",
+        entity_id=ctx.user.id,
+        action="signature",
+        after={"signature_key": key},
+    )
+    return _signer_out(row)
+
+
+async def my_signature(session: AsyncSession, ctx: AuthContext) -> bytes:
+    row = await session.get(QuotationSigner, ctx.user.id)
+    data = await _image(row.signature_key if row else None)
+    if data is None:
+        raise NotFound("No signature image.")
+    return data
+
+
 async def quotation_pdf(
     session: AsyncSession, ctx: AuthContext, quotation_id: uuid.UUID
 ) -> tuple[bytes, str]:
@@ -667,5 +835,13 @@ async def quotation_pdf(
     assert edition is not None  # noqa: S101 - FK
     sign = await _image((q.letter or {}).get("signature_key"))
     data = await run_in_threadpool(pdf.render, q, edition.name, sign)
-    name = "Quotation " + q.number.replace("/", "-") + ".pdf"
-    return data, name
+    return data, pdf_name(q.recipient_company, q.number)
+
+
+def pdf_name(company: str, number: str) -> str:
+    """`PT Maju Jaya - Quotation 112-PNJS-IIT-VII-2026.pdf`: the company first (owner request
+    2026-12-06), without characters a file name cannot hold."""
+    safe = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", company)
+    safe = re.sub(r"\s+", " ", safe).strip()[:100]
+    name = "Quotation " + number.replace("/", "-") + ".pdf"
+    return f"{safe} - {name}" if safe else name

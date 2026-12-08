@@ -28,7 +28,7 @@ async def test_accept_at_lead_stage_then_convert(storage: MemoryStorage) -> None
     q = (
         await quote(
             admin, lead, booth_id=b12["id"], width_m="6", length_m="21", complimentary_sqm="0",
-            discount_percent="20", stand_rate="4850000",
+            discounts=[{"label": "Special Discount", "percent": "20"}], stand_rate="4850000",
         )
     ).json()  # fmt: skip
     assert q["total_amount"] == "542656800.00"
@@ -54,6 +54,17 @@ async def test_accept_at_lead_stage_then_convert(storage: MemoryStorage) -> None
         "542656800.00",
     )
     assert c["quotation_number"] == q["number"]
+    form = c["form"]
+    assert (form["stand_type"], form["width_m"], form["length_m"], form["area_sqm"]) == (
+        "RAW_TWO_SIDE",
+        "6.00",
+        "21.00",
+        "126.00",
+    )
+    assert [(d["label"], d["percent"]) for d in form["discounts"]] == [("Special Discount", "20")]
+    r = await admin.get(f"{contract_url(lead['id'], portal=False)}/form")
+    assert r.status_code == 200, r.text
+    assert r.content.startswith(b"%PDF")
     assert [t["amount"] for t in c["payment_terms"]] == [
         "162797040.00",
         "271328400.00",
@@ -87,7 +98,7 @@ async def test_accept_updates_holder_and_draft_contract(storage: MemoryStorage) 
         )
     ).json()
     second = (
-        await quote(admin, lead, booth_id=a01["id"], width_m=None, length_m=None, complimentary_sqm="0", discount_percent="10")
+        await quote(admin, lead, booth_id=a01["id"], width_m=None, length_m=None, complimentary_sqm="0", discounts=[{"label": "Special Discount", "percent": "10"}])
     ).json()  # fmt: skip
     assert (await accept(admin, first)).status_code == 200
     c = (await admin.get(url)).json()
@@ -111,3 +122,33 @@ async def test_accept_updates_holder_and_draft_contract(storage: MemoryStorage) 
     ).json()
     assert (await accept(admin, third)).json()["error"]["code"] == "CONTRACT_SIGNED"
     assert (await admin.get(f"{QUOTATIONS}/{third['id']}")).json()["status"] == "ISSUED"
+
+
+async def test_contract_keeps_a_rounded_total_and_typed_vat(storage: MemoryStorage) -> None:
+    """Owner request 2026-12-06: the contract shows the quotation's own VAT and total."""
+    edition, admin, lead = await setup()
+    b12 = (await add_booth(admin, edition, "B12", area_sqm="126", price="611100000")).json()
+    q = (
+        await quote(
+            admin, lead, booth_id=b12["id"], width_m="6", length_m="21", complimentary_sqm="0",
+            stand_rate="4850000", discounts=[], vat_amount="50000000", rounded_total="600000000",
+        )
+    ).json()  # fmt: skip
+    assert (q["cost_amount"], q["rounding_amount"]) == ("550000000.00", "-61100000.00")
+    assert (await accept(admin, q)).status_code == 200
+    lead = await lead_now(admin, lead)
+    lead = (await move(admin, lead, "OPPORTUNITY")).json()
+    await admin.put(
+        f"{LEADS}/{lead['id']}/booth", json={"booth_id": b12["id"], "version": lead["version"]}
+    )
+    lead = await lead_now(admin, lead)
+    r = await admin.post(f"{LEADS}/{lead['id']}/convert", json={"version": lead["version"]})
+    assert r.status_code == 200, r.text
+    c = (await admin.get(contract_url(lead["id"], portal=False))).json()
+    # The rounding (-61,100,000) comes off the price, so the contract adds up.
+    assert (c["booth_price"], c["discount_amount"], c["vat_amount"], c["total_amount"]) == (
+        "550000000.00",
+        "0.00",
+        "50000000.00",
+        "600000000.00",
+    )

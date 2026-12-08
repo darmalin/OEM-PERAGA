@@ -21,6 +21,7 @@ import { Route as AppDashboardRouteImport } from './routes/app/dashboard'
 import { Route as AppEmailMarketingRouteImport } from './routes/app/email-marketing'
 import { Route as AppEmailMarketingSettingsRouteImport } from './routes/app/email-marketing-settings'
 import { Route as AppMyCallsRouteImport } from './routes/app/my-calls'
+import { Route as AppMySignatureRouteImport } from './routes/app/my-signature'
 import { Route as AppReconciliationRouteImport } from './routes/app/reconciliation'
 import { Route as AppReportsRouteImport } from './routes/app/reports'
 import { Route as AppScansRouteImport } from './routes/app/scans'
@@ -49,6 +50,7 @@ import { Route as AppEmailMarketingTemplatesRouteImport } from './routes/app/ema
 import { Route as AppExhibitionsIndexRouteImport } from './routes/app/exhibitions/index'
 import { Route as AppExhibitionsExhibitionIdRouteImport } from './routes/app/exhibitions/$exhibitionId'
 import { Route as AppExhibitionsNewRouteImport } from './routes/app/exhibitions/new'
+import { Route as AppExhibitorContactsIndexRouteImport } from './routes/app/exhibitor-contacts/index'
 import { Route as AppExhibitorLeadsIndexRouteImport } from './routes/app/exhibitor-leads/index'
 import { Route as AppExhibitorLeadsBoardRouteImport } from './routes/app/exhibitor-leads/board'
 import { Route as AppExhibitorLeadsClosedRouteImport } from './routes/app/exhibitor-leads/closed'
@@ -195,6 +197,11 @@ const AppMyCallsRoute = AppMyCallsRouteImport.update({
   path: '/my-calls',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMySignatureRoute = AppMySignatureRouteImport.update({
+  id: '/my-signature',
+  path: '/my-signature',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppReconciliationRoute = AppReconciliationRouteImport.update({
   id: '/reconciliation',
   path: '/reconciliation',
@@ -339,6 +346,12 @@ const AppExhibitionsNewRoute = AppExhibitionsNewRouteImport.update({
   path: '/exhibitions/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppExhibitorContactsIndexRoute =
+  AppExhibitorContactsIndexRouteImport.update({
+    id: '/exhibitor-contacts/',
+    path: '/exhibitor-contacts/',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppExhibitorLeadsIndexRoute = AppExhibitorLeadsIndexRouteImport.update({
   id: '/exhibitor-leads/',
   path: '/exhibitor-leads/',
@@ -808,6 +821,7 @@ export interface FileRoutesByFullPath {
   '/app/email-marketing': typeof AppEmailMarketingRouteWithChildren
   '/app/email-marketing-settings': typeof AppEmailMarketingSettingsRoute
   '/app/my-calls': typeof AppMyCallsRoute
+  '/app/my-signature': typeof AppMySignatureRoute
   '/app/reconciliation': typeof AppReconciliationRoute
   '/app/reports': typeof AppReportsRoute
   '/app/scans': typeof AppScansRoute
@@ -869,6 +883,7 @@ export interface FileRoutesByFullPath {
   '/app/editions/': typeof AppEditionsIndexRoute
   '/app/email-marketing/': typeof AppEmailMarketingIndexRoute
   '/app/exhibitions/': typeof AppExhibitionsIndexRoute
+  '/app/exhibitor-contacts/': typeof AppExhibitorContactsIndexRoute
   '/app/exhibitor-leads/': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders/': typeof AppExhibitorOrdersIndexRoute
   '/app/exports/': typeof AppExportsIndexRoute
@@ -931,6 +946,7 @@ export interface FileRoutesByTo {
   '/app/dashboard': typeof AppDashboardRoute
   '/app/email-marketing-settings': typeof AppEmailMarketingSettingsRoute
   '/app/my-calls': typeof AppMyCallsRoute
+  '/app/my-signature': typeof AppMySignatureRoute
   '/app/reconciliation': typeof AppReconciliationRoute
   '/app/reports': typeof AppReportsRoute
   '/app/scans': typeof AppScansRoute
@@ -992,6 +1008,7 @@ export interface FileRoutesByTo {
   '/app/editions': typeof AppEditionsIndexRoute
   '/app/email-marketing': typeof AppEmailMarketingIndexRoute
   '/app/exhibitions': typeof AppExhibitionsIndexRoute
+  '/app/exhibitor-contacts': typeof AppExhibitorContactsIndexRoute
   '/app/exhibitor-leads': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders': typeof AppExhibitorOrdersIndexRoute
   '/app/exports': typeof AppExportsIndexRoute
@@ -1058,6 +1075,7 @@ export interface FileRoutesById {
   '/app/email-marketing': typeof AppEmailMarketingRouteWithChildren
   '/app/email-marketing-settings': typeof AppEmailMarketingSettingsRoute
   '/app/my-calls': typeof AppMyCallsRoute
+  '/app/my-signature': typeof AppMySignatureRoute
   '/app/reconciliation': typeof AppReconciliationRoute
   '/app/reports': typeof AppReportsRoute
   '/app/scans': typeof AppScansRoute
@@ -1119,6 +1137,7 @@ export interface FileRoutesById {
   '/app/editions/': typeof AppEditionsIndexRoute
   '/app/email-marketing/': typeof AppEmailMarketingIndexRoute
   '/app/exhibitions/': typeof AppExhibitionsIndexRoute
+  '/app/exhibitor-contacts/': typeof AppExhibitorContactsIndexRoute
   '/app/exhibitor-leads/': typeof AppExhibitorLeadsIndexRoute
   '/app/exhibitor-orders/': typeof AppExhibitorOrdersIndexRoute
   '/app/exports/': typeof AppExportsIndexRoute
@@ -1186,6 +1205,7 @@ export interface FileRouteTypes {
     | '/app/email-marketing'
     | '/app/email-marketing-settings'
     | '/app/my-calls'
+    | '/app/my-signature'
     | '/app/reconciliation'
     | '/app/reports'
     | '/app/scans'
@@ -1247,6 +1267,7 @@ export interface FileRouteTypes {
     | '/app/editions/'
     | '/app/email-marketing/'
     | '/app/exhibitions/'
+    | '/app/exhibitor-contacts/'
     | '/app/exhibitor-leads/'
     | '/app/exhibitor-orders/'
     | '/app/exports/'
@@ -1309,6 +1330,7 @@ export interface FileRouteTypes {
     | '/app/dashboard'
     | '/app/email-marketing-settings'
     | '/app/my-calls'
+    | '/app/my-signature'
     | '/app/reconciliation'
     | '/app/reports'
     | '/app/scans'
@@ -1370,6 +1392,7 @@ export interface FileRouteTypes {
     | '/app/editions'
     | '/app/email-marketing'
     | '/app/exhibitions'
+    | '/app/exhibitor-contacts'
     | '/app/exhibitor-leads'
     | '/app/exhibitor-orders'
     | '/app/exports'
@@ -1435,6 +1458,7 @@ export interface FileRouteTypes {
     | '/app/email-marketing'
     | '/app/email-marketing-settings'
     | '/app/my-calls'
+    | '/app/my-signature'
     | '/app/reconciliation'
     | '/app/reports'
     | '/app/scans'
@@ -1496,6 +1520,7 @@ export interface FileRouteTypes {
     | '/app/editions/'
     | '/app/email-marketing/'
     | '/app/exhibitions/'
+    | '/app/exhibitor-contacts/'
     | '/app/exhibitor-leads/'
     | '/app/exhibitor-orders/'
     | '/app/exports/'
@@ -1643,6 +1668,13 @@ declare module '@tanstack/react-router' {
       path: '/my-calls'
       fullPath: '/app/my-calls'
       preLoaderRoute: typeof AppMyCallsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/my-signature': {
+      id: '/app/my-signature'
+      path: '/my-signature'
+      fullPath: '/app/my-signature'
+      preLoaderRoute: typeof AppMySignatureRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/reconciliation': {
@@ -1839,6 +1871,13 @@ declare module '@tanstack/react-router' {
       path: '/exhibitions/new'
       fullPath: '/app/exhibitions/new'
       preLoaderRoute: typeof AppExhibitionsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/exhibitor-contacts/': {
+      id: '/app/exhibitor-contacts/'
+      path: '/exhibitor-contacts'
+      fullPath: '/app/exhibitor-contacts/'
+      preLoaderRoute: typeof AppExhibitorContactsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/exhibitor-leads/': {
@@ -2459,6 +2498,7 @@ interface AppRouteChildren {
   AppEmailMarketingRoute: typeof AppEmailMarketingRouteWithChildren
   AppEmailMarketingSettingsRoute: typeof AppEmailMarketingSettingsRoute
   AppMyCallsRoute: typeof AppMyCallsRoute
+  AppMySignatureRoute: typeof AppMySignatureRoute
   AppReconciliationRoute: typeof AppReconciliationRoute
   AppReportsRoute: typeof AppReportsRoute
   AppScansRoute: typeof AppScansRoute
@@ -2503,6 +2543,7 @@ interface AppRouteChildren {
   AppDevicesIndexRoute: typeof AppDevicesIndexRoute
   AppEditionsIndexRoute: typeof AppEditionsIndexRoute
   AppExhibitionsIndexRoute: typeof AppExhibitionsIndexRoute
+  AppExhibitorContactsIndexRoute: typeof AppExhibitorContactsIndexRoute
   AppExhibitorLeadsIndexRoute: typeof AppExhibitorLeadsIndexRoute
   AppExhibitorOrdersIndexRoute: typeof AppExhibitorOrdersIndexRoute
   AppExportsIndexRoute: typeof AppExportsIndexRoute
@@ -2555,6 +2596,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmailMarketingRoute: AppEmailMarketingRouteWithChildren,
   AppEmailMarketingSettingsRoute: AppEmailMarketingSettingsRoute,
   AppMyCallsRoute: AppMyCallsRoute,
+  AppMySignatureRoute: AppMySignatureRoute,
   AppReconciliationRoute: AppReconciliationRoute,
   AppReportsRoute: AppReportsRoute,
   AppScansRoute: AppScansRoute,
@@ -2599,6 +2641,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDevicesIndexRoute: AppDevicesIndexRoute,
   AppEditionsIndexRoute: AppEditionsIndexRoute,
   AppExhibitionsIndexRoute: AppExhibitionsIndexRoute,
+  AppExhibitorContactsIndexRoute: AppExhibitorContactsIndexRoute,
   AppExhibitorLeadsIndexRoute: AppExhibitorLeadsIndexRoute,
   AppExhibitorOrdersIndexRoute: AppExhibitorOrdersIndexRoute,
   AppExportsIndexRoute: AppExportsIndexRoute,

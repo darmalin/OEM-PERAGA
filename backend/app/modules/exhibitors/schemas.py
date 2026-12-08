@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.pagination import PageParams
+from app.modules.exhibitions.schemas import Country
 from app.modules.exhibitors.rules import (
     PaymentMethod,
     PaymentState,
@@ -13,12 +14,16 @@ from app.modules.exhibitors.rules import (
     SalesStage,
     TaxIdType,
 )
+from app.modules.visitors.schemas import Website
+
+Salutation = Literal["Mr.", "Ms."]
 
 
 class ExhibitorLeadFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     company_name: str | None = Field(default=None, max_length=300)
+    salutation: Salutation | None = None
     contact_name: str | None = Field(default=None, max_length=200)
     email: str | None = Field(default=None, max_length=320)
     phone: str | None = Field(default=None, max_length=50)
@@ -26,6 +31,16 @@ class ExhibitorLeadFields(BaseModel):
     booth_preference: str | None = Field(default=None, max_length=2000)
     budget_estimate: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     notes: str | None = Field(default=None, max_length=5000)
+    exhibitor_code: str | None = Field(default=None, max_length=50)
+    address: str | None = Field(default=None, max_length=2000)
+    city: str | None = Field(default=None, max_length=120)
+    post_code: str | None = Field(default=None, max_length=20)
+    country: Country | None = None
+    fax: str | None = Field(default=None, max_length=50)
+    notification_email: str | None = Field(default=None, max_length=320)
+    job_title: str | None = Field(default=None, max_length=200)
+    website: Website = Field(default=None, max_length=500)
+    intended_exhibits: str | None = Field(default=None, max_length=5000)
     lead_owner_id: uuid.UUID | None = None
 
 
@@ -89,6 +104,7 @@ class ExhibitorLeadOut(BaseModel):
     id: uuid.UUID
     edition_id: uuid.UUID
     company_name: str
+    salutation: str | None
     contact_name: str
     email: str
     phone: str | None
@@ -97,6 +113,16 @@ class ExhibitorLeadOut(BaseModel):
     booth_preference: str | None
     budget_estimate: Decimal | None
     notes: str | None
+    exhibitor_code: str | None
+    address: str | None
+    city: str | None
+    post_code: str | None
+    country: str | None
+    fax: str | None
+    notification_email: str | None
+    job_title: str | None
+    website: str | None
+    intended_exhibits: str | None
     stage: SalesStage
     lost_reason: str | None
     qualified_at: datetime | None
@@ -264,10 +290,20 @@ class ContractFieldsIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    pic_salutation: Salutation | None = None
     pic_name: str | None = Field(default=None, max_length=200)
+    pic_job_title: str | None = Field(default=None, max_length=200)
+    pic_phone: str | None = Field(default=None, max_length=50)
     company_address: str | None = Field(default=None, max_length=2000)
     tax_id_type: TaxIdType | None = None
     tax_id: str | None = Field(default=None, max_length=30)
+    # The Application and Contract Form's company details, kept on the lead.
+    country: Country | None = None
+    city: str | None = Field(default=None, max_length=120)
+    post_code: str | None = Field(default=None, max_length=20)
+    notification_email: str | None = Field(default=None, max_length=320)
+    website: Website = Field(default=None, max_length=500)
+    intended_exhibits: str | None = Field(default=None, max_length=5000)
     version: int
 
 
@@ -301,7 +337,10 @@ class ContractOut(BaseModel):
     edition_id: uuid.UUID
     exhibitor_lead_id: uuid.UUID
     contract_number: str | None
+    pic_salutation: str | None = None
     pic_name: str | None
+    pic_job_title: str | None = None
+    pic_phone: str | None = None
     company_address: str | None
     tax_id_type: str | None = None
     tax_id: str | None
@@ -325,6 +364,38 @@ class ContractOut(BaseModel):
     updated_at: datetime
     company_name: str = ""
     booth_code: str | None = None
+    form: "ContractFormOut | None" = None
+
+
+class FormDiscountOut(BaseModel):
+    label: str
+    percent: Decimal | None
+    amount: Decimal
+
+
+class ContractFormOut(BaseModel):
+    """The rest of the Application and Contract Form: the lead's company details, and the booth
+    as the accepted quotation (or else the booth) describes it."""
+
+    email: str
+    notification_email: str | None
+    website: str | None
+    intended_exhibits: str | None
+    country: str | None
+    city: str | None
+    post_code: str | None
+    stand_type: str | None = None
+    stand_label: str | None = None
+    width_m: Decimal | None = None
+    length_m: Decimal | None = None
+    area_sqm: Decimal | None = None
+    stand_rate: Decimal | None = None
+    raw_rate: Decimal | None = None
+    discounts: list[FormDiscountOut] = Field(default_factory=list)
+    includes: str | None = None
+
+
+ContractOut.model_rebuild()
 
 
 class PaymentCreateIn(BaseModel):
@@ -494,3 +565,46 @@ class PortalMeOut(BaseModel):
     csrf_token: str
     exhibitors: list[PortalExhibitorOut]
     whatsapp: str | None = None  # the organizer's WhatsApp number, digits only
+
+
+# --- PICs (owner request 2026-12-07) -----------------------------------------------------
+
+
+class ContactIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    salutation: Salutation | None = None
+    name: str = Field(min_length=1, max_length=200)
+    email: str | None = Field(default=None, max_length=320)
+    phone: str | None = Field(default=None, max_length=50)
+    job_title: str | None = Field(default=None, max_length=200)
+
+
+class ContactUpdateIn(ContactIn):
+    version: int
+
+
+class ContactOut(BaseModel):
+    """A PIC. The main one is the lead's own contact: id None, version of the lead."""
+
+    id: uuid.UUID | None
+    exhibitor_lead_id: uuid.UUID
+    is_primary: bool
+    salutation: str | None
+    name: str
+    email: str | None
+    phone: str | None
+    job_title: str | None
+    version: int
+
+
+class ContactListParams(PageParams):
+    edition_id: uuid.UUID
+    q: str | None = Field(default=None, max_length=200)
+
+
+class ContactRowOut(ContactOut):
+    """A PIC in the list of every PIC of an edition."""
+
+    company_name: str
+    stage: SalesStage

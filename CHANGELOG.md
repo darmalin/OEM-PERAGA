@@ -5,6 +5,55 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Application and Contract Form (2026-12-07).
+
+- **Portal**: the exhibitor's Contract page is the Application and Contract Form. It is filled in
+  from the lead, and the exhibitor checks the company details: address, city, post code, country,
+  contact person (Mr./Ms., name, job title, phone), secondary email, website, intended exhibits,
+  and tax ID. The company details are saved on the lead. The booth, prices, and terms come from
+  the accepted quotation and are read-only.
+- **Form PDF**: the form filled in, with the conditions of contract, for the exhibitor to print,
+  sign, stamp, and upload as the signed copy. Staff download the same PDF from the Contract tab.
+- The contract's contact person is filled in from the lead at Convert. "Email Notification OEM" is
+  now **Secondary Email**. Migration 0050.
+
+PICs, stand types, and sales signatures (2026-12-07).
+
+- **PICs**: an exhibitor lead can have several PICs (Mr./Ms., name, phone, email, job title) on
+  its new PICs tab. The main PIC is the lead's own contact, used by the portal, quotations, and
+  emails; **Make Main** swaps another one in. Copy Leads carries the PICs.
+- **PIC Exhibitor** (new menu, Exhibitor User): every PIC of the edition, searchable.
+- **Stand types** by open sides: raw space and shell scheme, one / two / three side open, and
+  island, each with its own rate per currency. Existing raw and shell rates are copied to the four
+  types of their kind. A percent discount is a share of the raw space rate with the same sides.
+- **Settings**: what raw space and shell scheme include (defaults from the Application and Contract
+  Form), the smallest raw space and shell scheme (18 and 9 sqm for new settings, 0 = any size),
+  and **terms from a date on** (e.g. 80/20 after 1 November, 100% after 1 February). A new
+  quotation's terms follow its date.
+- **My Signature**: each sales person saves their own name, title, and signature, and must before
+  making a quotation; the PDF is signed by whoever made it. Migration 0049.
+
+Quotation options (2026-12-06).
+
+- **Discounts**: up to two, each a percentage of the raw space cost or a fixed amount. The first is
+  named from a list (Discount, Early Bird Discount, Special Discount), the second takes any name.
+- **VAT** can be typed in instead of computed.
+- **Rounded Price**: the total after tax to show; the VAT and the cost follow, the change printed
+  as Rounding. An accepted quotation's contract keeps that VAT and total.
+- **Terms** can be fixed amounts: they are taken first and the percentage terms share the rest.
+  The PDF prints each term's share of the total.
+- **Quotation Name**, printed in the Subject line, and a **Sales Note** that is never printed.
+- The PDF is named with the company first: `PT Maju Jaya - Quotation 112-PNJS-IIT-VII-2026.pdf`.
+- **Order Forms** moves to the Exhibitor User menu group. Migration 0048.
+
+Exhibitor details (2026-12-05).
+
+- The exhibitor lead form has the fields of the old Add Exhibitor form: **Exhibitor Code** (unique
+  per edition), **Address**, **City**, **Post Code**, **Country**, **Fax**, **Website**,
+  **Job Title**, **Email Notification OEM**, and **Intended Exhibits**; Notes is now **Remarks**.
+  Copy Leads carries them all except the code. Convert fills the contract's company address from
+  the lead. Migration 0045.
+
 Sidebar (2026-11-27).
 
 - **Closed Leads** and **Copy Leads** move from Exhibitors to their own menu group, **Exhibitor User**.

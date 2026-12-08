@@ -63,7 +63,11 @@ class QuotationSettings(UUIDPk, Timestamps, Versioned, Base):
     rates: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    raw_includes: Mapped[str | None] = mapped_column(Text)
     shell_includes: Mapped[str | None] = mapped_column(Text)
+    # Smallest area a quotation may have, by kind; 0 for none (a bazaar sells 2x2 booths).
+    raw_min_sqm: Mapped[Decimal] = mapped_column(SQM, nullable=False, server_default=text("0"))
+    shell_min_sqm: Mapped[Decimal] = mapped_column(SQM, nullable=False, server_default=text("0"))
     discount_label: Mapped[str] = mapped_column(
         String(60), nullable=False, default="Special Discount"
     )
@@ -75,6 +79,12 @@ class QuotationSettings(UUIDPk, Timestamps, Versioned, Base):
     terms: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    # Terms that apply from a date on: [{"starts_on": "2026-11-01", "terms": [...]}, ...]; before
+    # the first one, `terms` (owner request 2026-12-07).
+    term_schedules: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    # The edition's signer, used until 2026-12-07; each sales person now signs their own.
     signer_name: Mapped[str | None] = mapped_column(String(200))
     signer_title: Mapped[str | None] = mapped_column(String(200))
     signature_key: Mapped[str | None] = mapped_column(String(200))  # PNG/JPEG in storage
@@ -141,7 +151,7 @@ class ExhibitorQuotation(UUIDPk, Timestamps, Versioned, Base):
     recipient_address: Mapped[str | None] = mapped_column(Text)
     attention: Mapped[str | None] = mapped_column(String(200))  # "Ms. Novy"
 
-    stand_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    stand_type: Mapped[str] = mapped_column(String(20), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     booth_id: Mapped[uuid.UUID | None] = mapped_column()
     booth_code: Mapped[str | None] = mapped_column(String(30))
@@ -156,20 +166,33 @@ class ExhibitorQuotation(UUIDPk, Timestamps, Versioned, Base):
     discount_percent: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=Decimal(0)
     )
+    # [{"label", "percent" (None: a fixed amount), "amount"}] (owner request 2026-12-06).
+    # discount_label and discount_percent repeat the first one for older readers.
+    discounts: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     vat_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)  # 0: no VAT
+    vat_manual: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
+    # The total staff asked for; the cost and the VAT follow, the change in rounding_amount.
+    rounded_total: Mapped[Decimal | None] = mapped_column(MONEY)
     vat_base_num: Mapped[int] = mapped_column(Integer, nullable=False)
     vat_base_den: Mapped[int] = mapped_column(Integer, nullable=False)
 
     gross_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     discount_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    rounding_amount: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, server_default=text("0")
+    )
     cost_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     vat_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
-    # [{"label", "percent", "due_on", "amount"}], amounts summing to the total.
+    # [{"label", "percent", "due_on", "amount", "fixed"}], amounts summing to the total.
     terms: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
 
     includes: Mapped[str | None] = mapped_column(Text)  # "(Include : Partition, ...)"
     notes: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(String(200))  # in the Subject line
+    sales_note: Mapped[str | None] = mapped_column(Text)  # staff only, never printed
     # Letter text as printed: letter_name, event_text, place, signer_name, signer_title,
     # signature_key, company_code.
     letter: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
@@ -179,3 +202,15 @@ class ExhibitorQuotation(UUIDPk, Timestamps, Versioned, Base):
     cancel_reason: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class QuotationSigner(Timestamps, Base):
+    """A sales person's own name, title, and signature, printed on the quotations they make
+    (owner request 2026-12-07). Required before making one."""
+
+    __tablename__ = "quotation_signers"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200))
+    signature_key: Mapped[str | None] = mapped_column(String(200))  # PNG/JPEG in storage

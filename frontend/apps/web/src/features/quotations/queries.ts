@@ -23,3 +23,12 @@ export const quotationQuery = (quotationId: string) =>
     queryKey: ["quotation", quotationId],
     queryFn: () => call(api.GET("/api/v1/quotations/{quotation_id}", { params: { path: { quotation_id: quotationId } } })),
   });
+
+export type QuotationSigner = Schemas["SignerOut"];
+
+/** The signed-in sales person's own signer (owner request 2026-12-07). */
+export const quotationSignerQuery = () =>
+  queryOptions({
+    queryKey: ["quotation-signer"],
+    queryFn: () => call(api.GET("/api/v1/quotation-signer")),
+  });

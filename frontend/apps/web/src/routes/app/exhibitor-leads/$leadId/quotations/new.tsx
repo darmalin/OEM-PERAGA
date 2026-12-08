@@ -7,7 +7,8 @@ import { z } from "zod";
 
 import { type BoothChoice, BoothPicker } from "@/features/exhibitors/booth-picker";
 import { type ExhibitorLead, exhibitorLeadQuery } from "@/features/exhibitors/queries";
-import { type Quotation, type QuotationInput, type QuotationPreview, quotationQuery, quotationSettingsQuery, type QuotationSettings } from "@/features/quotations/queries";
+import { type Quotation, type QuotationInput, type QuotationPreview, quotationQuery, quotationSettingsQuery, type QuotationSettings, quotationSignerQuery } from "@/features/quotations/queries";
+import { currentStand, isShell, rawOf, type Stand, STANDS, standLabel, termsFor } from "@/features/quotations/stands";
 import { QuotationSummary } from "@/features/quotations/summary";
 import { formatMoney } from "@/lib/format";
 import { notifyError, notifySuccess } from "@/lib/notify";
@@ -23,14 +24,26 @@ export const Route = createFileRoute("/app/exhibitor-leads/$leadId/quotations/ne
   component: NewQuotation,
 });
 
+type Mode = "percent" | "amount";
+
 interface TermRow {
   label: string;
-  percent: string;
+  mode: Mode;
+  value: string;
   due_on: string;
 }
 
+interface DiscountRow {
+  label: string;
+  mode: Mode;
+  value: string;
+}
+
+// The first discount's names (owner request 2026-12-06); the second takes any name.
+const DISCOUNT_LABELS = ["Discount", "Early Bird Discount", "Special Discount"];
+
 interface Values {
-  stand_type: "RAW" | "SHELL";
+  stand_type: Stand;
   currency: string;
   booth: { id: string | null; code: string } | null;
   width_m: string;
@@ -39,10 +52,13 @@ interface Values {
   complimentary_sqm: string;
   stand_rate: string;
   raw_rate: string;
-  discount_label: string;
-  discount_percent: string;
+  discounts: DiscountRow[];
   vat: boolean;
+  vat_amount: string;
+  rounded_total: string;
   terms: TermRow[];
+  title: string;
+  sales_note: string;
   issued_on: string;
   recipient_company: string;
   recipient_address: string;
@@ -60,7 +76,7 @@ function rateOf(s: QuotationSettings, currency: string, stand: string): string {
 function initial(s: QuotationSettings, lead: { company_name: string; contact_name: string; booth_id?: string | null; booth_code?: string | null }, from?: Quotation): Values {
   const currencies = [...new Set(s.rates.map((r) => r.currency))];
   const currency = from?.currency ?? (currencies.includes("IDR") ? "IDR" : (currencies[0] ?? "IDR"));
-  const stand = (from?.stand_type ?? "RAW") as "RAW" | "SHELL";
+  const stand = from ? currentStand(from.stand_type) : "RAW_ONE_SIDE";
   return {
     stand_type: stand,
     currency,
@@ -70,11 +86,18 @@ function initial(s: QuotationSettings, lead: { company_name: string; contact_nam
     area_sqm: from && !from.width_m ? String(Number(from.area_sqm)) : "",
     complimentary_sqm: from ? String(Number(from.complimentary_sqm)) : "0",
     stand_rate: from ? String(Number(from.stand_rate)) : rateOf(s, currency, stand),
-    raw_rate: from ? String(Number(from.raw_rate)) : rateOf(s, currency, "RAW"),
-    discount_label: from?.discount_label ?? s.discount_label,
-    discount_percent: from ? String(Number(from.discount_percent)) : "0",
+    raw_rate: from ? String(Number(from.raw_rate)) : rateOf(s, currency, rawOf(stand)),
+    discounts: from?.discounts.length
+      ? from.discounts.map((d) => ({ label: d.label, mode: d.percent != null ? "percent" : "amount", value: String(Number(d.percent ?? d.amount)) }))
+      : [{ label: DISCOUNT_LABELS.includes(s.discount_label) ? s.discount_label : "Special Discount", mode: "percent", value: "" }],
     vat: from ? Number(from.vat_rate) > 0 : currency === "IDR",
-    terms: (from?.terms ?? s.terms).map((t) => ({ label: t.label, percent: String(Number(t.percent)), due_on: t.due_on ?? "" })),
+    vat_amount: from?.vat_manual ? String(Number(from.vat_amount)) : "",
+    rounded_total: from?.rounded_total ? String(Number(from.rounded_total)) : "",
+    terms: from
+      ? from.terms.map((t) => ({ label: t.label, mode: t.fixed ? "amount" : "percent", value: String(Number(t.fixed ? t.amount : (t.share ?? t.percent))), due_on: t.due_on ?? "" }))
+      : termRows(s, ""),
+    title: from?.title ?? "",
+    sales_note: from?.sales_note ?? "",
     issued_on: "",
     recipient_company: from?.recipient_company ?? lead.company_name,
     recipient_address: from?.recipient_address ?? "",
@@ -82,6 +105,12 @@ function initial(s: QuotationSettings, lead: { company_name: string; contact_nam
     includes: from?.includes ?? "",
     notes: from?.notes ?? "",
   };
+}
+
+/** The settings' terms for a quotation date (today when empty). */
+function termRows(s: QuotationSettings, date: string): TermRow[] {
+  const day = date || new Date().toISOString().slice(0, 10);
+  return termsFor(s, day).map((t) => ({ label: t.label, mode: "percent" as Mode, value: String(Number(t.percent)), due_on: t.due_on ?? "" }));
 }
 
 function body(v: Values, replaces?: string): QuotationInput {
@@ -98,10 +127,15 @@ function body(v: Values, replaces?: string): QuotationInput {
     complimentary_sqm: v.complimentary_sqm || "0",
     stand_rate: opt(v.stand_rate),
     raw_rate: opt(v.raw_rate),
-    discount_label: opt(v.discount_label),
-    discount_percent: v.discount_percent || "0",
+    discounts: v.discounts
+      .filter((d) => d.value && Number(d.value) > 0)
+      .map((d) => ({ label: d.label.trim(), ...(d.mode === "percent" ? { percent: d.value } : { amount: d.value }) })),
     vat: v.vat,
-    terms: v.terms.map((t) => ({ label: t.label.trim(), percent: t.percent, due_on: t.due_on || null })),
+    vat_amount: v.vat ? opt(v.vat_amount) : null,
+    rounded_total: opt(v.rounded_total),
+    terms: v.terms.map((t) => ({ label: t.label.trim(), ...(t.mode === "percent" ? { percent: t.value } : { amount: t.value }), due_on: t.due_on || null })),
+    title: opt(v.title),
+    sales_note: opt(v.sales_note),
     issued_on: opt(v.issued_on),
     recipient_company: opt(v.recipient_company),
     recipient_address: opt(v.recipient_address),
@@ -122,13 +156,18 @@ function check(v: Values): Record<string, string> {
   } else if (!v.booth?.id && (!NUMBER.test(v.area_sqm) || Number(v.area_sqm) <= 0)) {
     e.width_m = "Enter the width and length, or the area.";
   }
-  for (const k of ["complimentary_sqm", "discount_percent", "stand_rate", "raw_rate"] as const) {
+  for (const k of ["complimentary_sqm", "stand_rate", "raw_rate", "vat_amount", "rounded_total"] as const) {
     if (v[k] && !NUMBER.test(v[k])) e[k] = "Enter a number, e.g. 25.";
   }
-  if (Number(v.discount_percent) > 100) e.discount_percent = "At most 100%.";
-  const total = v.terms.reduce((s, t) => s + Number(t.percent || 0), 0);
-  if (v.terms.some((t) => !t.label.trim() || !NUMBER.test(t.percent))) e.terms = "Each term needs a name and a percentage.";
-  else if (Math.round(total * 100) !== 10000) e.terms = `The terms add up to ${total}%, not 100%.`;
+  v.discounts.forEach((d, i) => {
+    if (d.value && !NUMBER.test(d.value)) e[`discount_${i}`] = "Enter a number, e.g. 10.";
+    else if (d.mode === "percent" && Number(d.value) > 100) e[`discount_${i}`] = "At most 100%.";
+    else if (d.value && Number(d.value) > 0 && !d.label.trim()) e[`discount_${i}`] = "Give the discount a name.";
+  });
+  const shares = v.terms.filter((t) => t.mode === "percent");
+  const total = shares.reduce((s, t) => s + Number(t.value || 0), 0);
+  if (v.terms.some((t) => !t.label.trim() || !NUMBER.test(t.value) || Number(t.value) <= 0)) e.terms = "Each term needs a name and a percentage or an amount.";
+  else if (shares.length && Math.round(total * 100) !== 10000) e.terms = `The percentage terms add up to ${total}%, not 100%.`;
   return e;
 }
 
@@ -165,6 +204,11 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
   const [serverError, setServerError] = useState<{ message: string; fields: Record<string, string> } | null>(null);
   const errors = useMemo(() => check(v), [v]);
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setV((s) => ({ ...s, [key]: value }));
+  const setTerm = (i: number, change: Partial<TermRow>) => {
+    setTermsTouched(true);
+    setV((s) => ({ ...s, terms: s.terms.map((x, j) => (j === i ? { ...x, ...change } : x)) }));
+  };
+  const setDiscount = (i: number, change: Partial<DiscountRow>) => setV((s) => ({ ...s, discounts: s.discounts.map((x, j) => (j === i ? { ...x, ...change } : x)) }));
   const currencies = [...new Set([...settings.rates.map((r) => r.currency), v.currency])];
   const payload = useMemo(() => JSON.stringify(body(v, from?.id)), [v, from?.id]);
   const valid = Object.keys(errors).length === 0;
@@ -192,16 +236,23 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
     };
   }, [payload, valid, leadId]);
 
-  const changeRates = (currency: string, stand: "RAW" | "SHELL") => {
+  const changeRates = (currency: string, stand: Stand) => {
     setV((s) => ({
       ...s,
       currency,
       stand_type: stand,
       stand_rate: rateOf(settings, currency, stand),
-      raw_rate: rateOf(settings, currency, "RAW"),
+      raw_rate: rateOf(settings, currency, rawOf(stand)),
       vat: currency === s.currency ? s.vat : currency === "IDR",
     }));
   };
+
+  // The terms follow the quotation date until staff change them (30/50/20 before 1 November,
+  // 80/20 after, ...).
+  const [termsTouched, setTermsTouched] = useState(Boolean(from));
+  const changeDate = (date: string) => setV((s) => ({ ...s, issued_on: date, terms: termsTouched ? s.terms : termRows(settings, date) }));
+  const signer = useQuery(quotationSignerQuery());
+  const unsigned = signer.data ? !signer.data.ready : false;
 
   const create = async () => {
     setBusy(true);
@@ -230,10 +281,17 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
   return (
     <Page>
       <PageHead title={from ? `Revise ${from.number}` : "New Quotation"} back={back} meta={from ? "The new quotation gets its own number; this one becomes Superseded." : `For ${lead.company_name}. Check the summary, then create it.`} />
+      {unsigned ? (
+        <p className="rounded-[8px] bg-[var(--amber-bg)] px-4 py-3 text-[13px] text-[var(--amber-fg)]">
+          Quotations carry the signature of the person who makes them. Add yours in{" "}
+          <Link to="/app/my-signature" className="font-medium underline">My Signature</Link> first.
+        </p>
+      ) : null}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_460px]">
         <Panel className="min-w-0">
           <Section title="Recipient">
             <FieldGrid>
+              <Field label="Quotation Name" help="Printed in the Subject line, e.g. Hall A, front row.">{(p) => <Input {...p} value={v.title} maxLength={200} onChange={(e) => set("title", e.target.value)} />}</Field>
               <Field label="Company" required>{(p) => <Input {...p} value={v.recipient_company} maxLength={300} onChange={(e) => set("recipient_company", e.target.value)} />}</Field>
               <Field label="Attention" help="Printed as “Dear, …”, e.g. Ms. Novy.">{(p) => <Input {...p} value={v.attention} maxLength={200} onChange={(e) => set("attention", e.target.value)} />}</Field>
               <Field label="Address" className="md:col-span-2 lg:col-span-3" help="Up to two lines, as on the letter.">{(p) => <Textarea {...p} rows={2} value={v.recipient_address} maxLength={1000} onChange={(e) => set("recipient_address", e.target.value)} />}</Field>
@@ -243,9 +301,8 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
             <FieldGrid>
               <Field label="Stand" required>
                 {(p) => (
-                  <Select {...p} value={v.stand_type} onChange={(e) => changeRates(v.currency, e.target.value as "RAW" | "SHELL")}>
-                    <option value="RAW">Raw Space</option>
-                    <option value="SHELL">Shell Scheme</option>
+                  <Select {...p} value={v.stand_type} onChange={(e) => changeRates(v.currency, e.target.value as Stand)}>
+                    {STANDS.map((st) => <option key={st} value={st}>{standLabel(st)}</option>)}
                   </Select>
                 )}
               </Field>
@@ -278,52 +335,111 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
           </Section>
           <Section title="Price">
             <FieldGrid>
-              <Field label={`${v.stand_type === "SHELL" ? "Shell Scheme" : "Raw Space"} Rate per sqm (${v.currency})`} required help="From the quotation settings; change it for this company if needed." error={fieldError("stand_rate")}>
+              <Field label={`${standLabel(v.stand_type)} Rate per sqm (${v.currency})`} required help="From the quotation settings; change it for this company if needed." error={fieldError("stand_rate")}>
                 {(p) => <Input {...p} inputMode="decimal" value={v.stand_rate} onChange={(e) => set("stand_rate", e.target.value.trim())} />}
               </Field>
-              {v.stand_type === "SHELL" ? (
-                <Field label={`Raw Space Rate per sqm (${v.currency})`} help="The discount is a share of the raw space cost." error={fieldError("raw_rate")}>
+              {isShell(v.stand_type) ? (
+                <Field label={`${standLabel(rawOf(v.stand_type))} Rate per sqm (${v.currency})`} help="The discount is a share of the raw space cost." error={fieldError("raw_rate")}>
                   {(p) => <Input {...p} inputMode="decimal" value={v.raw_rate} onChange={(e) => set("raw_rate", e.target.value.trim())} />}
                 </Field>
               ) : null}
-              <Field label="Discount (%)" error={fieldError("discount_percent")}>{(p) => <Input {...p} inputMode="decimal" value={v.discount_percent} onChange={(e) => set("discount_percent", e.target.value.trim())} />}</Field>
-              <Field label="Discount Name" help="Special Discount, Early Bird, …">{(p) => <Input {...p} value={v.discount_label} maxLength={60} onChange={(e) => set("discount_label", e.target.value)} />}</Field>
+            </FieldGrid>
+          </Section>
+          <Section title="Discounts">
+            <div className="flex flex-col gap-3">
+              {v.discounts.map((d, i) => (
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_120px_160px_auto] items-end gap-3 max-sm:grid-cols-2">
+                  <Field label={i === 0 ? "Discount" : "Other Discount"} error={fieldError(`discount_${i}`)}>
+                    {(p) =>
+                      i === 0 ? (
+                        <Select {...p} value={d.label} onChange={(e) => setDiscount(i, { label: e.target.value })}>
+                          {DISCOUNT_LABELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                        </Select>
+                      ) : (
+                        <Input {...p} value={d.label} maxLength={60} placeholder="Name, e.g. Loyalty Discount" onChange={(e) => setDiscount(i, { label: e.target.value })} />
+                      )
+                    }
+                  </Field>
+                  <Field label="By">
+                    {(p) => (
+                      <Select {...p} value={d.mode} onChange={(e) => setDiscount(i, { mode: e.target.value as Mode })}>
+                        <option value="percent">Percent</option>
+                        <option value="amount">Amount</option>
+                      </Select>
+                    )}
+                  </Field>
+                  <Field label={d.mode === "percent" ? "% of raw space cost" : `Amount (${v.currency})`}>
+                    {(p) => <Input {...p} inputMode="decimal" value={d.value} placeholder="0" onChange={(e) => setDiscount(i, { value: e.target.value.trim() })} />}
+                  </Field>
+                  <Button variant="ghost" aria-label={`Remove discount ${i + 1}`} disabled={i === 0} onClick={() => set("discounts", v.discounts.filter((_, j) => j !== i))}><Trash2 aria-hidden /></Button>
+                </div>
+              ))}
+              {serverError?.fields.discounts ? <p className="text-[12px] text-required">{serverError.fields.discounts}</p> : null}
+              <div>
+                <Button variant="ghost" size="sm" disabled={v.discounts.length >= 2} onClick={() => set("discounts", [...v.discounts, { label: "", mode: "percent", value: "" }])}><Plus aria-hidden />Add Another Discount</Button>
+              </div>
+            </div>
+          </Section>
+          <Section title="Tax and Total">
+            <FieldGrid>
               <div className="flex items-end pb-2">
                 <label className="flex items-center gap-2 text-[13px]">
                   <Checkbox checked={v.vat} onCheckedChange={(c) => set("vat", c === true)} />
                   VAT {Number(settings.vat_rate)}% on a {settings.vat_base_num}/{settings.vat_base_den} tax base
                 </label>
               </div>
+              {v.vat ? (
+                <Field label={`VAT Amount (${v.currency})`} help="Empty: computed from the rate." error={fieldError("vat_amount")}>
+                  {(p) => <Input {...p} inputMode="decimal" value={v.vat_amount} onChange={(e) => set("vat_amount", e.target.value.trim())} />}
+                </Field>
+              ) : null}
+              <Field label={`Rounded Price (${v.currency})`} help="The total to show, after tax. The cost and VAT adjust to it." error={fieldError("rounded_total")}>
+                {(p) => <Input {...p} inputMode="decimal" value={v.rounded_total} onChange={(e) => set("rounded_total", e.target.value.trim())} />}
+              </Field>
             </FieldGrid>
           </Section>
           <Section title="Terms of Payment">
             <div className="flex flex-col gap-3">
               {v.terms.map((t, i) => (
-                <div key={i} className="grid grid-cols-[minmax(0,1fr)_96px_160px_auto] items-end gap-3 max-sm:grid-cols-2">
-                  <Field label={`Term ${i + 1}`}>{(p) => <Input {...p} value={t.label} maxLength={60} onChange={(e) => set("terms", v.terms.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />}</Field>
-                  <Field label="%">{(p) => <Input {...p} inputMode="decimal" value={t.percent} onChange={(e) => set("terms", v.terms.map((x, j) => (j === i ? { ...x, percent: e.target.value.trim() } : x)))} />}</Field>
-                  <Field label="Date">{(p) => <Input {...p} type="date" value={t.due_on} onChange={(e) => set("terms", v.terms.map((x, j) => (j === i ? { ...x, due_on: e.target.value } : x)))} />}</Field>
-                  <Button variant="ghost" aria-label={`Remove term ${i + 1}`} disabled={v.terms.length === 1} onClick={() => set("terms", v.terms.filter((_, j) => j !== i))}><Trash2 aria-hidden /></Button>
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_120px_140px_160px_auto] items-end gap-3 max-sm:grid-cols-2">
+                  <Field label={`Term ${i + 1}`}>{(p) => <Input {...p} value={t.label} maxLength={60} onChange={(e) => setTerm(i, { label: e.target.value })} />}</Field>
+                  <Field label="By">
+                    {(p) => (
+                      <Select {...p} value={t.mode} onChange={(e) => setTerm(i, { mode: e.target.value as Mode })}>
+                        <option value="percent">Percent</option>
+                        <option value="amount">Amount</option>
+                      </Select>
+                    )}
+                  </Field>
+                  <Field label={t.mode === "percent" ? "%" : `Amount (${v.currency})`}>{(p) => <Input {...p} inputMode="decimal" value={t.value} onChange={(e) => setTerm(i, { value: e.target.value.trim() })} />}</Field>
+                  <Field label="Date">{(p) => <Input {...p} type="date" value={t.due_on} onChange={(e) => setTerm(i, { due_on: e.target.value })} />}</Field>
+                  <Button variant="ghost" aria-label={`Remove term ${i + 1}`} disabled={v.terms.length === 1} onClick={() => { setTermsTouched(true); set("terms", v.terms.filter((_, j) => j !== i)); }}><Trash2 aria-hidden /></Button>
                 </div>
               ))}
-              {errors.terms ? <p className="text-[12px] text-required">{errors.terms}</p> : null}
+              <p className="text-[12px] text-label">Amount terms are taken first; the percentage terms share the rest.</p>
+              {fieldError("terms") ? <p className="text-[12px] text-required">{fieldError("terms")}</p> : null}
               <div>
-                <Button variant="ghost" size="sm" disabled={v.terms.length >= 10} onClick={() => set("terms", [...v.terms, { label: "", percent: "", due_on: "" }])}><Plus aria-hidden />Add Term</Button>
+                <Button variant="ghost" size="sm" disabled={v.terms.length >= 10} onClick={() => { setTermsTouched(true); set("terms", [...v.terms, { label: "", mode: "percent", value: "", due_on: "" }]); }}><Plus aria-hidden />Add Term</Button>
               </div>
             </div>
           </Section>
           <Section title="Letter" defaultOpen={Boolean(from)}>
             <FieldGrid>
-              <Field label="Date" help="Today when empty.">{(p) => <Input {...p} type="date" value={v.issued_on} onChange={(e) => set("issued_on", e.target.value)} />}</Field>
-              <Field label="Include" className="md:col-span-2" help={v.stand_type === "SHELL" ? "Empty uses the shell scheme inclusions from the settings." : "What the price includes, if anything."}>
+              <Field label="Date" help="Today when empty. The terms follow the date unless changed.">
+                {(p) => <Input {...p} type="date" value={v.issued_on} onChange={(e) => changeDate(e.target.value)} />}
+              </Field>
+              <Field label="Include" className="md:col-span-2" help={`Empty uses the ${isShell(v.stand_type) ? "shell scheme" : "raw space"} inclusions from the settings.`}>
                 {(p) => <Input {...p} value={v.includes} maxLength={1000} onChange={(e) => set("includes", e.target.value)} />}
               </Field>
               <Field label="Notes" className="md:col-span-2 lg:col-span-3" help="Extra lines printed under the price.">{(p) => <Textarea {...p} rows={2} value={v.notes} maxLength={2000} onChange={(e) => set("notes", e.target.value)} />}</Field>
             </FieldGrid>
           </Section>
+          <Section title="Sales Note">
+            <Field label="Sales Note" help="For the team only. Not printed on the PDF.">{(p) => <Textarea {...p} rows={3} value={v.sales_note} maxLength={5000} onChange={(e) => set("sales_note", e.target.value)} />}</Field>
+          </Section>
           <FormActions>
             <Button asChild variant="ghost"><Link to="/app/exhibitor-leads/$leadId" params={{ leadId }} search={{ tab: "quotations" }}>Cancel</Link></Button>
-            <Button variant="primary" disabled={!valid || !preview} loading={busy} onClick={() => void create()}>Create Quotation</Button>
+            <Button variant="primary" disabled={!valid || !preview || unsigned} loading={busy} onClick={() => void create()}>Create Quotation</Button>
           </FormActions>
         </Panel>
         <aside className="xl:sticky xl:top-4 xl:self-start">

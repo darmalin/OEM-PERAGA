@@ -33,7 +33,8 @@ function QuotationPage() {
   const download = async () => {
     setBusy(true);
     try {
-      await downloadFile(`/api/v1/quotations/${d.id}/pdf`, `Quotation ${d.number.replaceAll("/", "-")}.pdf`);
+      // The server names it: company first, then the number.
+      await downloadFile(`/api/v1/quotations/${d.id}/pdf`);
     } catch (e) {
       notifyError(e);
     } finally {
@@ -46,7 +47,7 @@ function QuotationPage() {
       <PageHead
         back={back}
         title={`Quotation ${d.number}`}
-        meta={`${formatDate(d.issued_on)} · made by ${d.created_by_name ?? "unknown"} ${formatDateTime(d.created_at)}`}
+        meta={`${d.title ? `${d.title} · ` : ""}${formatDate(d.issued_on)} · made by ${d.created_by_name ?? "unknown"} ${formatDateTime(d.created_at)}`}
         indicators={<Indicator value={d.status} group="quotation_status" />}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -88,6 +89,15 @@ function QuotationPage() {
             />
             <p className="mt-4 text-[12px] text-label">The PDF is printed from what was saved; later setting changes do not alter it.</p>
           </div>
+          {d.sales_note ? (
+            <>
+              <PanelHeader title="Sales Note" />
+              <div className="p-5 pt-0 text-[13px]">
+                <p className="whitespace-pre-line">{d.sales_note}</p>
+                <p className="mt-2 text-[12px] text-label">For the team only; not on the PDF.</p>
+              </div>
+            </>
+          ) : null}
         </Panel>
       </div>
     </Page>

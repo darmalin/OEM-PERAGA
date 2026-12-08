@@ -1,5 +1,7 @@
+import unicodedata
 import uuid
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +17,8 @@ from app.modules.quotations.schemas import (
     QuotationPreviewOut,
     SettingsIn,
     SettingsOut,
+    SignerIn,
+    SignerOut,
 )
 
 router = APIRouter(tags=["quotations"])
@@ -91,6 +95,31 @@ async def set_signature(
     )
 
 
+@router.get("/quotation-signer", response_model=SignerOut)
+async def my_signer(session: Session, ctx: AuthContext = Write) -> SignerOut:
+    return await service.my_signer(session, ctx)
+
+
+@router.put("/quotation-signer", response_model=SignerOut)
+async def save_my_signer(data: SignerIn, session: Session, ctx: AuthContext = Write) -> SignerOut:
+    return await service.save_my_signer(session, ctx, data)
+
+
+@router.post("/quotation-signer/signature", response_model=SignerOut)
+async def set_my_signature(
+    session: Session, file: Annotated[UploadFile, File()], ctx: AuthContext = Write
+) -> SignerOut:
+    data = await file.read(service.SIGNATURE_MAX_BYTES + 1)
+    return await service.set_my_signature(session, ctx, content_type=file.content_type, data=data)
+
+
+@router.get("/quotation-signer/signature")
+async def my_signature(session: Session, ctx: AuthContext = Write) -> Response:
+    data = await service.my_signature(session, ctx)
+    media = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+    return Response(data, media_type=media, headers={"Cache-Control": "private, no-store"})
+
+
 @router.get("/editions/{edition_id}/quotation-settings/signature")
 async def get_signature(
     edition_id: uuid.UUID, session: Session, ctx: AuthContext = Read
@@ -98,6 +127,12 @@ async def get_signature(
     data = await service.signature(session, ctx, edition_id)
     media = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
     return Response(data, media_type=media, headers={"Cache-Control": "private, no-store"})
+
+
+def _attachment(name: str) -> str:
+    """An ASCII name for older clients, and the full name (a company may be 株式会社...)."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
 
 
 @router.get("/quotations/{quotation_id}/pdf")
@@ -109,7 +144,7 @@ async def quotation_pdf(
         data,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{name}"',
+            "Content-Disposition": _attachment(name),
             "Cache-Control": "private, no-store",
         },
     )

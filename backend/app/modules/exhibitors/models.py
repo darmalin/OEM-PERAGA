@@ -138,6 +138,13 @@ class ExhibitorLead(UUIDPk, Timestamps, Versioned, Base):
             ["booths.id", "booths.edition_id"],
             name="fk_exhibitor_leads_booth_id_booths",
         ),
+        Index(
+            "uq_exhibitor_leads_edition_code",
+            "edition_id",
+            "exhibitor_code",
+            unique=True,
+            postgresql_where=text("exhibitor_code IS NOT NULL"),
+        ),
         Index("ix_exhibitor_leads_edition_stage", "edition_id", "stage"),
         Index("ix_exhibitor_leads_edition_owner", "edition_id", "lead_owner_id"),
         Index("ix_exhibitor_leads_edition_updated", "edition_id", text("updated_at DESC")),
@@ -175,6 +182,8 @@ class ExhibitorLead(UUIDPk, Timestamps, Versioned, Base):
         ForeignKey("exhibition_editions.id"), nullable=False
     )
     company_name: Mapped[str] = mapped_column(String(300), nullable=False)
+    # The main PIC; more are in exhibitor_lead_contacts (owner request 2026-12-07).
+    salutation: Mapped[str | None] = mapped_column(String(10))  # Mr. / Ms.
     contact_name: Mapped[str] = mapped_column(String(200), nullable=False)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     email_normalized: Mapped[str] = mapped_column(String(320), nullable=False)
@@ -184,6 +193,17 @@ class ExhibitorLead(UUIDPk, Timestamps, Versioned, Base):
     booth_preference: Mapped[str | None] = mapped_column(Text)
     budget_estimate: Mapped[Decimal | None] = mapped_column(MONEY)
     notes: Mapped[str | None] = mapped_column(Text)
+    # The exhibitor's own details, as on the old Add Exhibitor form (owner request 2026-12-05).
+    exhibitor_code: Mapped[str | None] = mapped_column(String(50))
+    address: Mapped[str | None] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(String(120))
+    post_code: Mapped[str | None] = mapped_column(String(20))
+    country: Mapped[str | None] = mapped_column(String(2))
+    fax: Mapped[str | None] = mapped_column(String(50))
+    notification_email: Mapped[str | None] = mapped_column(String(320))
+    job_title: Mapped[str | None] = mapped_column(String(200))
+    website: Mapped[str | None] = mapped_column(String(500))
+    intended_exhibits: Mapped[str | None] = mapped_column(Text)
 
     stage: Mapped[str] = mapped_column(String(20), nullable=False, default=SalesStage.LEAD)
     lost_reason: Mapped[str | None] = mapped_column(Text)
@@ -199,6 +219,33 @@ class ExhibitorLead(UUIDPk, Timestamps, Versioned, Base):
     )
 
     lead_owner_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ExhibitorLeadContact(UUIDPk, Timestamps, Versioned, Base):
+    """Another PIC of an exhibitor lead; the main one is on the lead itself
+    (owner request 2026-12-07)."""
+
+    __tablename__ = "exhibitor_lead_contacts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["exhibitor_lead_id", "edition_id"],
+            ["exhibitor_leads.id", "exhibitor_leads.edition_id"],
+            name="fk_exhibitor_lead_contacts_lead",
+            ondelete="CASCADE",
+        ),
+        Index("ix_exhibitor_lead_contacts_lead", "exhibitor_lead_id"),
+        Index("ix_exhibitor_lead_contacts_edition", "edition_id"),
+    )
+
+    edition_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    exhibitor_lead_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    salutation: Mapped[str | None] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(50))
+    job_title: Mapped[str | None] = mapped_column(String(200))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
@@ -243,6 +290,10 @@ class ExhibitorContract(UUIDPk, Timestamps, Versioned, Base):
     )
     contract_number: Mapped[str | None] = mapped_column(String(50))
     pic_name: Mapped[str | None] = mapped_column(String(200))
+    # The rest of the Application and Contract Form's contact person (migration 0050).
+    pic_salutation: Mapped[str | None] = mapped_column(String(10))
+    pic_job_title: Mapped[str | None] = mapped_column(String(200))
+    pic_phone: Mapped[str | None] = mapped_column(String(50))
     company_address: Mapped[str | None] = mapped_column(Text)
     tax_id: Mapped[str | None] = mapped_column(String(30))  # number of the tax_id_type card
     # NPWP, or KTP when the company has none, with a photo or scan of the card (migration 0040).

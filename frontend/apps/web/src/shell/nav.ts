@@ -6,6 +6,7 @@ import {
   Building2,
   ClipboardList,
   ClipboardPen,
+  Contact,
   CopyPlus,
   DoorOpen,
   FileDown,
@@ -91,18 +92,19 @@ export const PANELS: PanelDef[] = [
           { label: "Exhibitor Leads", to: "/app/exhibitor-leads", icon: Handshake, perms: ["exhibitor_lead.read"] },
           { label: "Booths", to: "/app/booths", icon: LayoutGrid, perms: ["booth.manage", "exhibitor_lead.read"] },
           { label: "Orders", to: "/app/exhibitor-orders", icon: PackageCheck, perms: ["exhibitor_lead.read"] },
-          { label: "Order Forms", to: "/app/order-forms", icon: ClipboardPen, perms: ["order_form.manage"] },
           { label: "Quotation Settings", to: "/app/quotation-settings", icon: FileText, perms: ["booth.manage"] },
         ],
       },
       {
         // Won and Lost leads, and copying an edition's leads (owner request 2026-11-26),
-        // in their own group (owner request 2026-11-27).
+        // in their own group (owner request 2026-11-27), with Order Forms (owner request 2026-12-06).
         label: "Exhibitor User",
         icon: Archive,
         items: [
           { label: "Closed Leads", to: "/app/exhibitor-leads/closed", icon: Archive, perms: ["exhibitor_lead.read"] },
+          { label: "PIC Exhibitor", to: "/app/exhibitor-contacts", icon: Contact, perms: ["exhibitor_lead.read"] },
           { label: "Copy Leads", to: "/app/exhibitor-leads/copy", icon: CopyPlus, perms: ["exhibitor_lead.create"] },
+          { label: "Order Forms", to: "/app/order-forms", icon: ClipboardPen, perms: ["order_form.manage"] },
         ],
       },
       {

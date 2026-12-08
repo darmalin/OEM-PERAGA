@@ -23,6 +23,9 @@ from app.core.storage import get_storage, new_object_key
 from app.modules.audit import service as audit_service
 from app.modules.audit.schemas import AuditLogOut
 from app.modules.exhibitions import service as exhibitions_service
+from app.modules.exhibitions.models import Venue
+from app.modules.exhibitors import contacts
+from app.modules.exhibitors import contract_form as contract_form_pdf
 from app.modules.exhibitors import repository as repo
 from app.modules.exhibitors.models import (
     Booth,
@@ -50,6 +53,7 @@ from app.modules.exhibitors.schemas import (
     BoothListParams,
     BoothOut,
     BoothUpdateIn,
+    ContractFormOut,
     ContractOut,
     ContractReopenIn,
     ContractUpdateIn,
@@ -59,6 +63,7 @@ from app.modules.exhibitors.schemas import (
     ExhibitorLeadListParams,
     ExhibitorLeadOut,
     ExhibitorLeadUpdateIn,
+    FormDiscountOut,
     InvitationOut,
     LeadCopyIn,
     LeadCopyOut,
@@ -81,7 +86,7 @@ from app.modules.exhibitors.schemas import (
 )
 from app.modules.identity import service as identity_service
 from app.modules.quotations.models import ExhibitorQuotation
-from app.modules.quotations.rules import QuotationStatus, money
+from app.modules.quotations.rules import QuotationStatus, StandType, money, stand_label
 from app.modules.visitors.rules import (
     NormalizationError,
     clean_text,
@@ -93,17 +98,23 @@ ENTITY = "exhibitor_lead"
 # Who may own an exhibitor lead: someone who can work it in that edition.
 OWNER_PERMISSION = "exhibitor_lead.update"
 AUDIT_FIELDS = (
-    "company_name", "contact_name", "email", "phone", "product_categories", "booth_preference",
-    "budget_estimate", "notes", "stage", "lost_reason", "booth_id", "booth_price", "lead_owner_id",
+    "company_name", "salutation", "contact_name", "email", "phone", "product_categories",
+    "booth_preference", "budget_estimate", "notes", "exhibitor_code", "address", "city",
+    "post_code", "country", "fax", "notification_email", "job_title", "website",
+    "intended_exhibits", "stage", "lost_reason", "booth_id", "booth_price", "lead_owner_id",
 )  # fmt: skip
 _TEXT_FIELDS = (
     "company_name", "contact_name", "product_categories", "booth_preference", "notes",
+    "exhibitor_code", "address", "city", "post_code", "fax", "job_title", "intended_exhibits",
 )  # fmt: skip
 _REQUIRED = ("company_name", "contact_name", "email")
-# What a copy to another edition carries: the company and the contact, not the sale.
+# What a copy to another edition carries: the company and the contact, not the sale. Not the
+# exhibitor code, which is unique per edition and given again there.
 _COPY_FIELDS = (
-    "company_name", "contact_name", "email", "email_normalized", "phone", "phone_normalized",
-    "product_categories", "booth_preference", "budget_estimate", "notes",
+    "company_name", "salutation", "contact_name", "email", "email_normalized", "phone",
+    "phone_normalized", "product_categories", "booth_preference", "budget_estimate", "notes",
+    "address", "city", "post_code", "country", "fax", "notification_email", "job_title",
+    "website", "intended_exhibits",
 )  # fmt: skip
 
 
@@ -132,6 +143,15 @@ def _normalize(values: dict[str, Any]) -> dict[str, Any]:
                 continue
             out["email"] = clean_text(value)
             out["email_normalized"] = normalized
+        elif key == "notification_email":
+            # Where OEM notifications go, when not the lead's own email.
+            if value is not None and clean_text(value) is not None:
+                try:
+                    normalize_email(value)
+                except NormalizationError as e:
+                    errors[key] = str(e)
+                    continue
+            out[key] = clean_text(value)
         elif key == "phone":
             try:
                 out["phone_normalized"] = normalize_phone(value, None)
@@ -153,6 +173,12 @@ def _integrity_error(e: IntegrityError) -> Exception:
     msg = str(e.orig)
     if "uq_exhibitor_leads_edition_email" in msg:
         return DuplicateExhibitorLead(fields={"email": "Already used in this edition."})
+    if "uq_exhibitor_leads_edition_code" in msg:
+        return Conflict(
+            "Exhibitor code already used in this edition.",
+            code="DUPLICATE_EXHIBITOR_CODE",
+            fields={"exhibitor_code": "Already used in this edition."},
+        )
     if "uq_exhibitor_leads_booth" in msg:
         return BoothTaken()
     if "uq_booths_edition_id_code" in msg:
@@ -342,6 +368,7 @@ async def copy_leads(session: AsyncSession, ctx: AuthContext, data: LeadCopyIn) 
             **{field: getattr(old, field) for field in _COPY_FIELDS},
         )
         await _flush(session, lead)
+        await contacts.copy_contacts(session, old, lead)
         await audit.record(
             session,
             entity_type=ENTITY,
@@ -539,7 +566,9 @@ async def accepted_quotation(
 
 
 def _take_quotation(contract: ExhibitorContract, q: ExhibitorQuotation) -> None:
-    contract.booth_price = q.gross_amount
+    # A rounded total's change goes into the price; the VAT and the total are the quotation's
+    # own, since staff may have typed them in (owner request 2026-12-06).
+    contract.booth_price = q.gross_amount + q.rounding_amount
     contract.discount_amount = q.discount_amount
     contract.vat_rate = q.vat_rate
     contract.vat_base_num = q.vat_base_num
@@ -547,7 +576,8 @@ def _take_quotation(contract: ExhibitorContract, q: ExhibitorQuotation) -> None:
     contract.currency = q.currency
     contract.payment_terms = list(q.terms)
     contract.quotation_id = q.id
-    _retotal(contract)
+    contract.vat_amount = q.vat_amount
+    contract.total_amount = q.total_amount
 
 
 async def apply_accepted_quotation(
@@ -724,7 +754,8 @@ async def update_booth(
 
 CONTRACT_ENTITY = "exhibitor_contract"
 CONTRACT_AUDIT_FIELDS = (
-    "contract_number", "pic_name", "company_address", "tax_id_type", "tax_id",
+    "contract_number", "pic_salutation", "pic_name", "pic_job_title", "pic_phone",
+    "company_address", "tax_id_type", "tax_id",
     "tax_id_file_name", "booth_price",
     "discount_amount", "vat_amount", "total_amount", "currency", "status", "signed_at",
     "signed_file_name", "quotation_id",
@@ -831,6 +862,12 @@ async def convert(
         edition_id=lead.edition_id,
         exhibitor_lead_id=lead.id,
         contract_number=f"{edition.code}-C-{number:04d}",
+        # The exhibitor checks these in the portal's Application and Contract Form.
+        company_address=lead.address,
+        pic_salutation=lead.salutation,
+        pic_name=lead.contact_name,
+        pic_job_title=lead.job_title,
+        pic_phone=lead.phone,
         booth_price=price,
         discount_amount=0,
         total_amount=price,
@@ -946,7 +983,11 @@ async def set_portal_account_active(
 # Shared by the staff routes and the portal; callers pass a lead they are allowed to see.
 
 PDF_MIME = "application/pdf"
-_CONTRACT_TEXT_FIELDS = ("pic_name", "company_address", "tax_id")
+_CONTRACT_TEXT_FIELDS = ("pic_name", "pic_job_title", "pic_phone", "company_address", "tax_id")
+# Company details of the Application and Contract Form that live on the lead.
+_FORM_LEAD_FIELDS = (
+    "country", "city", "post_code", "notification_email", "website", "intended_exhibits",
+)  # fmt: skip
 _REQUIRED_TO_SIGN = ("pic_name", "company_address")
 # The exhibitor signs only with an ID on file; staff uploading a copy they got by email may not
 # have it yet (owner request 2026-11-18).
@@ -970,11 +1011,47 @@ async def _contract_out(
     out.has_tax_id_file = contract.tax_id_file_key is not None
     out.company_name = lead.company_name
     out.booth_code = await repo.booth_code(session, lead.booth_id)
-    if contract.quotation_id is not None:
-        out.quotation_number = await session.scalar(
-            select(ExhibitorQuotation.number).where(ExhibitorQuotation.id == contract.quotation_id)
-        )
+    q = (
+        await session.get(ExhibitorQuotation, contract.quotation_id)
+        if contract.quotation_id is not None
+        else None
+    )
+    if q is not None:
+        out.quotation_number = q.number
+    out.form = await _form_out(session, lead, q)
     return out
+
+
+async def _form_out(
+    session: AsyncSession, lead: ExhibitorLead, q: ExhibitorQuotation | None
+) -> ContractFormOut:
+    form = ContractFormOut(
+        email=lead.email,
+        notification_email=lead.notification_email,
+        website=lead.website,
+        intended_exhibits=lead.intended_exhibits,
+        country=lead.country,
+        city=lead.city,
+        post_code=lead.post_code,
+    )
+    if q is not None:
+        form.stand_type = q.stand_type
+        form.stand_label = stand_label(StandType(q.stand_type))
+        form.width_m, form.length_m, form.area_sqm = q.width_m, q.length_m, q.area_sqm
+        form.stand_rate, form.raw_rate, form.includes = q.stand_rate, q.raw_rate, q.includes
+        form.discounts = [
+            FormDiscountOut(
+                label=str(d.get("label") or "Discount"),
+                percent=d.get("percent"),
+                amount=d["amount"],
+            )
+            for d in q.discounts or []
+        ]
+    elif lead.booth_id is not None:
+        booth = await repo.get_booth(session, lead.booth_id)
+        if booth is not None:
+            form.area_sqm = booth.area_sqm
+    return form
 
 
 async def _writable_draft(
@@ -1028,6 +1105,19 @@ async def fill_contract(
     for key in _CONTRACT_TEXT_FIELDS:
         if key in changes:
             setattr(contract, key, clean_text(changes[key]))
+    if "pic_salutation" in changes:
+        contract.pic_salutation = changes["pic_salutation"]
+    if "pic_phone" in changes and contract.pic_phone is not None:
+        try:
+            normalize_phone(contract.pic_phone, None)
+        except NormalizationError as e:
+            raise ValidationFailed(fields={"pic_phone": str(e)}) from e
+    lead_changes = {k: changes[k] for k in _FORM_LEAD_FIELDS if k in changes}
+    if "company_address" in changes:
+        lead_changes["address"] = changes["company_address"]
+    lead_changes = {k: v for k, v in _normalize(lead_changes).items() if getattr(lead, k) != v}
+    if lead_changes:
+        await _save(session, lead, lead_changes, "contract_form")
     if "tax_id_type" in changes:
         contract.tax_id_type = changes["tax_id_type"]
     if contract.tax_id and contract.tax_id_type:
@@ -1198,6 +1288,43 @@ async def _staff_lead(session: AsyncSession, ctx: AuthContext, lead_id: uuid.UUI
 
 async def get_contract(session: AsyncSession, ctx: AuthContext, lead_id: uuid.UUID) -> ContractOut:
     return await view_contract(session, await _staff_lead(session, ctx, lead_id))
+
+
+async def contract_form(session: AsyncSession, lead: ExhibitorLead) -> tuple[bytes, str]:
+    """(PDF bytes, download name) of the Application and Contract Form, as the contract is now."""
+    contract = await _contract_of(session, lead)
+    edition = await exhibitions_service.get_edition_by_id(session, lead.edition_id)
+    assert edition is not None  # noqa: S101 - FK
+    venue = await session.get(Venue, edition.venue_id) if edition.venue_id else None
+    booth = await repo.get_booth(session, lead.booth_id) if lead.booth_id else None
+    q = (
+        await session.get(ExhibitorQuotation, contract.quotation_id)
+        if contract.quotation_id is not None
+        else None
+    )
+    data = contract_form_pdf.FormData(
+        edition_name=edition.name,
+        start_date=edition.start_date,
+        end_date=edition.end_date,
+        venue=venue.name if venue else None,
+        company=lead.company_name,
+        contract=contract,
+        lead=lead,
+        quotation=q,
+        booth_code=booth.code if booth else None,
+        booth_area=booth.area_sqm if booth else None,
+    )
+    pdf = await run_in_threadpool(contract_form_pdf.render, data)
+    safe = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", lead.company_name)
+    safe = re.sub(r"\s+", " ", safe).strip()[:100]
+    name = f"Application and Contract Form {contract.contract_number or ''}".strip() + ".pdf"
+    return pdf, f"{safe} - {name}" if safe else name
+
+
+async def staff_contract_form(
+    session: AsyncSession, ctx: AuthContext, lead_id: uuid.UUID
+) -> tuple[bytes, str]:
+    return await contract_form(session, await _staff_lead(session, ctx, lead_id))
 
 
 async def update_contract(

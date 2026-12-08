@@ -6,8 +6,9 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { ContractTab } from "@/features/exhibitors/contract-tab";
-import { ExhibitorLeadFields, LEAD_FIELDS, leadBody, type ExhibitorLeadValues } from "@/features/exhibitors/lead-form";
+import { ExhibitorLeadFields, LEAD_FIELDS, leadBody, leadValues, type ExhibitorLeadValues } from "@/features/exhibitors/lead-form";
 import { PaymentsTab } from "@/features/exhibitors/payments-tab";
+import { PicsTab } from "@/features/exhibitors/pics-tab";
 import { LeadOrdersTab } from "@/features/order-forms/lead-orders-tab";
 import { QuotationsTab } from "@/features/quotations/quotations-tab";
 import { PortalAccountPanel } from "@/features/exhibitors/portal-account-panel";
@@ -28,7 +29,7 @@ import { Facts, FormActions, Page, PageHead, Panel, PanelHeader } from "@/ui/pag
 import { ErrorState, FormSkeleton } from "@/ui/states";
 import { TabList, TabPanel, Tabs } from "@/ui/tabs";
 
-const TABS = ["details", "quotations", "contract", "payments", "orders", "activity"] as const;
+const TABS = ["details", "pics", "quotations", "contract", "payments", "orders", "activity"] as const;
 
 export const Route = createFileRoute("/app/exhibitor-leads/$leadId/")({
   validateSearch: z.object({ tab: z.enum(TABS).default("details") }),
@@ -79,6 +80,7 @@ function ExhibitorLeadDetail() {
             <TabList
               tabs={[
                 { value: "details", label: "Details" },
+                { value: "pics", label: "PICs" },
                 { value: "quotations", label: "Quotations" },
                 { value: "contract", label: "Contract" },
                 { value: "payments", label: "Payments" },
@@ -87,6 +89,7 @@ function ExhibitorLeadDetail() {
               ]}
             />
             <TabPanel value="details"><DetailsTab lead={l} /></TabPanel>
+            <TabPanel value="pics"><PicsTab lead={l} /></TabPanel>
             <TabPanel value="quotations"><QuotationsTab lead={l} /></TabPanel>
             <TabPanel value="contract"><ContractTab lead={l} timezone={tz} /></TabPanel>
             <TabPanel value="payments"><PaymentsTab lead={l} timezone={tz} /></TabPanel>
@@ -192,18 +195,7 @@ function StagePanel({ lead, timezone }: { lead: ExhibitorLead; timezone?: string
   );
 }
 
-const toValues = (l: ExhibitorLead): ExhibitorLeadValues => ({
-  edition_id: l.edition_id,
-  lead_owner_id: l.lead_owner_id ?? "",
-  company_name: l.company_name,
-  contact_name: l.contact_name,
-  email: l.email,
-  phone: l.phone ?? "",
-  product_categories: l.product_categories ?? "",
-  booth_preference: l.booth_preference ?? "",
-  budget_estimate: l.budget_estimate ?? "",
-  notes: l.notes ?? "",
-});
+const toValues = (l: ExhibitorLead): ExhibitorLeadValues => leadValues(l);
 
 function DetailsTab({ lead }: { lead: ExhibitorLead }) {
   const me = useMe();

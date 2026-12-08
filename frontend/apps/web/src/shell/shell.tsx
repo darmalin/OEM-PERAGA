@@ -1,10 +1,10 @@
 import { api } from "@ems/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ChevronRight, LogOut, Maximize2, Menu as MenuIcon, Minimize2, Search, X } from "lucide-react";
+import { ChevronRight, LogOut, Maximize2, Menu as MenuIcon, Minimize2, Search, Signature, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { useMe } from "@/lib/auth";
+import { can, useMe } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { type PageWidth, setPageWidth, usePageWidth } from "@/lib/layout";
 import { Button } from "@/ui/button";
@@ -186,6 +186,12 @@ function UserMenu() {
           </MenuRadioItem>
         </MenuRadioGroup>
         <MenuSeparator />
+        {can(me, "exhibitor_lead.update") ? (
+          <MenuItem onSelect={() => void navigate({ to: "/app/my-signature" })}>
+            <Signature aria-hidden />
+            My Signature
+          </MenuItem>
+        ) : null}
         <MenuItem onSelect={() => void signOut()}>
           <LogOut aria-hidden />
           Sign Out

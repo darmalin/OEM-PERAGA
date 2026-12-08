@@ -99,6 +99,38 @@ async def test_email_unique_per_edition() -> None:
     assert r.status_code == 409
 
 
+async def test_exhibitor_details() -> None:
+    """The fields of the old Add Exhibitor form (owner request 2026-12-05)."""
+    edition, other = await make_edition(), await make_edition()
+    _, client = await actor(RoleGrant("SUPER_ADMIN"))
+    details = {
+        "exhibitor_code": " EXH-001 ", "address": "Jl. Sudirman 1\nLantai 5", "city": "Jakarta",
+        "post_code": "10220", "country": "id", "fax": "021-5550001",
+        "notification_email": "oem@example.test", "job_title": "Marketing Manager",
+        "website": "example.test", "intended_exhibits": "Packaging machines",
+    }  # fmt: skip
+    r = await create(client, edition, **details)
+    assert r.status_code == 201, r.text
+    lead = r.json()
+    assert (lead["exhibitor_code"], lead["country"], lead["website"]) == (
+        "EXH-001", "ID", "example.test",
+    )  # fmt: skip
+    assert lead["address"] == "Jl. Sudirman 1\nLantai 5"
+
+    # The code is unique per edition, given only once there.
+    r = await create(client, edition, email="sales-002@example.test", exhibitor_code="EXH-001")
+    assert r.status_code == 409
+    assert r.json()["error"]["fields"] == {"exhibitor_code": "Already used in this edition."}
+    r = await create(client, other, exhibitor_code="EXH-001")
+    assert r.status_code == 201
+    assert (await create(client, edition, email="sales-003@example.test")).status_code == 201
+
+    for bad in ({"country": "Indonesia"}, {"notification_email": "nope"}, {"website": "a b"}):
+        r = await create(client, edition, email="sales-004@example.test", **bad)
+        assert r.status_code == 422, bad
+        assert set(r.json()["error"]["fields"]) == set(bad), r.text
+
+
 async def test_stage_flow() -> None:
     edition = await make_edition()
     client = await admin_for(edition)

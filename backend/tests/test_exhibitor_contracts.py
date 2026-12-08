@@ -91,8 +91,9 @@ async def test_exhibitor_fills_and_signs(storage: MemoryStorage) -> None:
     r = await upload(portal, url, contract["version"])
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "CONTRACT_INCOMPLETE"
+    # The contact person comes from the lead; the address is still missing.
+    assert contract["pic_name"] is not None
     assert set(r.json()["error"]["fields"]) == {
-        "pic_name",
         "company_address",
         "tax_id_type",
         "tax_id",

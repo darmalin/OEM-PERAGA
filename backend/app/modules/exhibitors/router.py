@@ -1,6 +1,8 @@
+import unicodedata
 import uuid
 from collections.abc import Iterator
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
@@ -11,7 +13,7 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.pagination import Page
 from app.modules.audit.schemas import AuditLogOut
-from app.modules.exhibitors import portal, service
+from app.modules.exhibitors import contacts, portal, service
 from app.modules.exhibitors.portal import PortalContext, portal_account
 from app.modules.exhibitors.schemas import (
     AcceptInvitationIn,
@@ -20,6 +22,11 @@ from app.modules.exhibitors.schemas import (
     BoothListParams,
     BoothOut,
     BoothUpdateIn,
+    ContactIn,
+    ContactListParams,
+    ContactOut,
+    ContactRowOut,
+    ContactUpdateIn,
     ContractFieldsIn,
     ContractOut,
     ContractReopenIn,
@@ -55,6 +62,71 @@ router = APIRouter(tags=["exhibitors"])
 portal_router = APIRouter(prefix="/portal", tags=["exhibitor-portal"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 PDF = "application/pdf"
+
+
+# --- PICs (owner request 2026-12-07) ------------------------------------------------------
+
+
+@router.get("/exhibitor-contacts", response_model=Page[ContactRowOut])
+async def list_contacts(
+    session: Session,
+    params: Annotated[ContactListParams, Query()],
+    ctx: AuthContext = Depends(require("exhibitor_lead.read")),
+) -> Page[ContactRowOut]:
+    return await contacts.list_edition(session, ctx, params)
+
+
+@router.get("/exhibitor-leads/{lead_id}/contacts", response_model=list[ContactOut])
+async def lead_contacts(
+    lead_id: uuid.UUID,
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.read")),
+) -> list[ContactOut]:
+    return await contacts.list_for_lead(session, ctx, lead_id)
+
+
+@router.post(
+    "/exhibitor-leads/{lead_id}/contacts",
+    response_model=ContactOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_contact(
+    lead_id: uuid.UUID,
+    data: ContactIn,
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.update")),
+) -> ContactOut:
+    return await contacts.add(session, ctx, lead_id, data)
+
+
+@router.put("/exhibitor-contacts/{contact_id}", response_model=ContactOut)
+async def update_contact(
+    contact_id: uuid.UUID,
+    data: ContactUpdateIn,
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.update")),
+) -> ContactOut:
+    return await contacts.update(session, ctx, contact_id, data)
+
+
+@router.delete("/exhibitor-contacts/{contact_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_contact(
+    contact_id: uuid.UUID,
+    version: Annotated[int, Query()],
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.update")),
+) -> None:
+    await contacts.delete(session, ctx, contact_id, version)
+
+
+@router.post("/exhibitor-contacts/{contact_id}/make-primary", response_model=list[ContactOut])
+async def make_primary_contact(
+    contact_id: uuid.UUID,
+    version: Annotated[int, Query()],
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.update")),
+) -> list[ContactOut]:
+    return await contacts.make_primary(session, ctx, contact_id, version)
 
 
 # Before /exhibitor-leads/{lead_id}, which would take "owners" as an id.
@@ -218,6 +290,18 @@ async def update_contract(
     return await service.update_contract(session, ctx, lead_id, data)
 
 
+@router.get(
+    "/exhibitor-leads/{lead_id}/contract/form",
+    responses={200: {"content": {PDF: {}}, "description": "Application and Contract Form"}},
+)
+async def contract_form(
+    lead_id: uuid.UUID,
+    session: Session,
+    ctx: AuthContext = Depends(require("exhibitor_lead.read")),
+) -> Response:
+    return _pdf(*await service.staff_contract_form(session, ctx, lead_id))
+
+
 @router.post("/exhibitor-leads/{lead_id}/contract/reopen", response_model=ContractOut)
 async def reopen_contract(
     lead_id: uuid.UUID,
@@ -370,6 +454,21 @@ async def _read_limited(file: UploadFile) -> bytes:
     return await file.read(get_settings().contract_file_max_bytes + 1)
 
 
+def _pdf(data: bytes, name: str) -> Response:
+    """A rendered PDF; the full name as well, since a company may be named 株式会社..."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return Response(
+        data,
+        media_type=PDF,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"
+            ),
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 def _download(chunks: Iterator[bytes], filename: str, media_type: str = PDF) -> StreamingResponse:
     """Names come from the server (contract numbers, payment ids), never from the upload."""
     return StreamingResponse(
@@ -479,6 +578,17 @@ async def portal_fill_contract(
     lead = await portal.own_exhibitor(session, ctx, lead_id)
     changes = data.model_dump(exclude_unset=True, exclude={"version"})
     return await service.fill_contract(session, lead, changes, data.version, ctx.account_id)
+
+
+@portal_router.get(
+    "/exhibitors/{lead_id}/contract/form",
+    responses={200: {"content": {PDF: {}}, "description": "Application and Contract Form"}},
+)
+async def portal_contract_form(
+    lead_id: uuid.UUID, session: Session, ctx: PortalContext = Depends(portal_account)
+) -> Response:
+    lead = await portal.own_exhibitor(session, ctx, lead_id)
+    return _pdf(*await service.contract_form(session, lead))
 
 
 @portal_router.post("/exhibitors/{lead_id}/contract/signed-copy", response_model=ContractOut)

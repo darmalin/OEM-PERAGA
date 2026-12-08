@@ -11,7 +11,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
-from app.modules.quotations.rules import STAND_LABELS, StandType
+from app.modules.quotations.rules import StandType, is_shell, stand_label
 
 LETTERHEAD = Path(__file__).parent / "assets" / "letterhead.jpg"
 WIDTH, HEIGHT = A4
@@ -125,11 +125,11 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
     p.right(f"{letter.get('place') or 'Jakarta'}, {_long_date(q.issued_on)}")
     p.down()
     p.text(LEFT, "Subject")
-    p.text(LEFT + 50, ":  Quotation")
+    p.text(LEFT + 50, f":  Quotation - {q.title}" if q.title else ":  Quotation")
     p.down(2)
 
     p.text(LEFT, q.recipient_company.upper(), BOLD)
-    p.right(f"( {STAND_LABELS[stand]} )", BOLD)
+    p.right(f"( {stand_label(stand)} )", BOLD)
     p.down()
     for line in (q.recipient_address or "").splitlines():
         p.wrapped(LEFT, line, width=RIGHT - LEFT - 140)
@@ -156,11 +156,13 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
             "Complimentary space",
             f"{_num(q.complimentary_sqm)} sqm, charged {_num(q.charged_sqm)} sqm",
         )
-    if stand == StandType.SHELL:
+    discounts: list[dict[str, Any]] = list(q.discounts or [])
+    by_percent = any(d.get("percent") is not None for d in discounts)
+    if is_shell(stand):
         p.row("Shell scheme cost", f"{_money(q.stand_rate, cur)} /sqm")
         if q.includes:
             p.row("", f"(Include : {q.includes})", ITALIC)
-        if q.discount_percent:
+        if by_percent:
             p.row("Raw space cost", f"{_money(q.raw_rate, cur)} /sqm")
     else:
         p.row("Raw space cost", f"{_money(q.stand_rate, cur)} /sqm  (Space only)")
@@ -169,36 +171,47 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
     p.down(0.5)
 
     charged = f"{_num(q.charged_sqm)} sqm"
-    if q.discount_percent:
-        pct = _num(q.discount_percent)
-        p.row(q.discount_label or "Discount", f"{pct}% of raw space cost")
-        p.row(
-            "",
-            f"({charged} x {_money(q.raw_rate, cur)}) x {pct}%"
-            f"  =  {_money(q.discount_amount, cur)}",
-        )
+    for d in discounts:
+        label = str(d.get("label") or "Discount")
+        if d.get("percent") is not None:
+            pct = _num(d["percent"])
+            p.row(label, f"{pct}% of raw space cost")
+            p.row(
+                "",
+                f"({charged} x {_money(q.raw_rate, cur)}) x {pct}%  =  {_money(d['amount'], cur)}",
+            )
+        else:
+            p.row(label, _money(d["amount"], cur))
+    if discounts:
         p.down(0.5)
-    space = "raw space" if stand == StandType.RAW else "shell scheme"
+    space = "shell scheme" if is_shell(stand) else "raw space"
     basis = f"(Total space x {space})"
-    p.row(
-        "Cost of participant",
-        f"{basis} - discount based on raw space cost" if q.discount_percent else basis,
-    )
+    total_discount = _money(q.discount_amount, cur)
+    p.row("Cost of participant", f"{basis} - discount" if discounts else basis)
     p.row(
         "",
         f"({charged} x {_money(q.stand_rate, cur)})"
-        + (f" - {_money(q.discount_amount, cur)}" if q.discount_percent else ""),
+        + (f" - {total_discount}" if discounts else ""),
     )
-    if q.discount_percent:
-        p.row("", f"=  {_money(q.gross_amount, cur)} - {_money(q.discount_amount, cur)}")
+    if discounts:
+        p.row("", f"=  {_money(q.gross_amount, cur)} - {total_discount}")
+    rounding = Decimal(str(q.rounding_amount or 0))
+    if rounding:
+        before = Decimal(str(q.cost_amount)) - rounding
+        p.row("", f"=  {_money(before, cur)}")
+        sign = "+" if rounding > 0 else "-"
+        p.row("Rounding", f"{sign} {_money(abs(rounding), cur)}")
     p.row("", f"=  {_money(q.cost_amount, cur)}", BOLD)
     if Decimal(str(q.vat_rate)) > 0:
-        base = f"{q.vat_base_num}/{q.vat_base_den}"
-        p.row(
-            "VAT",
-            f"[{_money(q.cost_amount, cur)} x TAX BASE {base}] x VAT {_num(q.vat_rate)}%"
-            f"  =  {_money(q.vat_amount, cur)}",
-        )
+        if q.vat_manual:
+            p.row("VAT", _money(q.vat_amount, cur))
+        else:
+            base = f"{q.vat_base_num}/{q.vat_base_den}"
+            p.row(
+                "VAT",
+                f"[{_money(q.cost_amount, cur)} x TAX BASE {base}] x VAT {_num(q.vat_rate)}%"
+                f"  =  {_money(q.vat_amount, cur)}",
+            )
         p.row("Total after tax", f"=  {_money(q.total_amount, cur)}", BOLD)
     if q.notes:
         p.down(0.5)
