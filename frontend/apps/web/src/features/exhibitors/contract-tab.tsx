@@ -74,6 +74,7 @@ function ContractBody({ contract: c, timezone }: { contract: Contract; timezone?
             ...(Number(c.vat_rate) > 0
               ? ([["VAT", `${formatMoney(c.vat_amount, c.currency)} (${Number(c.vat_rate)}% on ${c.vat_base_num}/${c.vat_base_den})`]] as [string, string][])
               : []),
+            ...(Number(c.pph_rate) > 0 ? ([["PPh", `- ${formatMoney(c.pph_amount, c.currency)} (${Number(c.pph_rate)}%, withheld by the exhibitor)`]] as [string, string][]) : []),
             ["Total", <span key="t" className="font-medium">{formatMoney(c.total_amount, c.currency)}</span>],
             ...(c.quotation_number ? ([["Quotation", c.quotation_number]] as [string, string][]) : []),
             ...(signed ? ([["Signed", formatDateTime(c.signed_at, timezone)]] as [string, string][]) : []),
@@ -169,7 +170,7 @@ function ContractForm({ contract: c }: { contract: Contract }) {
           <Field label="Booth Price" required help={`In ${c.currency}. The price agreed with the exhibitor; it can change until the contract is signed.`} error={errors.booth_price?.message}>
             {(p) => <Input {...p} inputMode="decimal" {...form.register("booth_price", { required: "Enter the booth price.", pattern: { value: /^\d+(\.\d{1,2})?$/, message: "Enter an amount, e.g. 45000000." } })} />}
           </Field>
-          <Field label="Discount" help={`In ${c.currency}. The total is the booth price minus the discount${Number(c.vat_rate) > 0 ? ", plus VAT" : ""}.`} error={errors.discount_amount?.message}>
+          <Field label="Discount" help={`In ${c.currency}. The total is the booth price minus the discount${Number(c.vat_rate) > 0 ? ", plus VAT" : ""}${Number(c.pph_rate) > 0 ? ", less PPh" : ""}.`} error={errors.discount_amount?.message}>
             {(p) => <Input {...p} inputMode="decimal" {...form.register("discount_amount", { pattern: { value: /^\d+(\.\d{1,2})?$/, message: "Enter an amount, e.g. 2500000." } })} />}
           </Field>
           <Field label="Company Address" className="md:col-span-2 lg:col-span-3" help="Required before signing." error={errors.company_address?.message}>

@@ -542,7 +542,8 @@ async def assign_booth(
 
 
 def _retotal(contract: ExhibitorContract) -> None:
-    """Total = price - discount + VAT, the VAT (if any) on the quotation's tax base."""
+    """Total = price - discount + VAT - PPh, the VAT (if any) on the quotation's tax base and
+    the PPh (if any) on the price less the discount."""
     cost = contract.booth_price - contract.discount_amount
     contract.vat_amount = money(
         cost
@@ -551,7 +552,8 @@ def _retotal(contract: ExhibitorContract) -> None:
         * contract.vat_rate
         / Decimal(100)
     )
-    contract.total_amount = cost + contract.vat_amount
+    contract.pph_amount = money(cost * contract.pph_rate / Decimal(100))
+    contract.total_amount = cost + contract.vat_amount - contract.pph_amount
 
 
 async def accepted_quotation(
@@ -577,6 +579,8 @@ def _take_quotation(contract: ExhibitorContract, q: ExhibitorQuotation) -> None:
     contract.payment_terms = list(q.terms)
     contract.quotation_id = q.id
     contract.vat_amount = q.vat_amount
+    contract.pph_rate = q.pph_rate
+    contract.pph_amount = q.pph_amount
     contract.total_amount = q.total_amount
 
 
@@ -757,8 +761,8 @@ CONTRACT_AUDIT_FIELDS = (
     "contract_number", "pic_salutation", "pic_name", "pic_job_title", "pic_phone",
     "company_address", "tax_id_type", "tax_id",
     "tax_id_file_name", "booth_price",
-    "discount_amount", "vat_amount", "total_amount", "currency", "status", "signed_at",
-    "signed_file_name", "quotation_id",
+    "discount_amount", "vat_amount", "pph_amount", "total_amount", "currency", "status",
+    "signed_at", "signed_file_name", "quotation_id",
 )  # fmt: skip
 ACCOUNT_ENTITY = "exhibitor_account"
 ACCOUNT_AUDIT_FIELDS = ("email", "is_active", "activated_at")

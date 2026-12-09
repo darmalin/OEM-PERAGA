@@ -317,7 +317,14 @@ class ExhibitorContract(UUIDPk, Timestamps, Versioned, Base):
     vat_amount: Mapped[Decimal] = mapped_column(
         MONEY, nullable=False, default=Decimal(0), server_default="0"
     )
-    # booth_price - discount_amount + vat_amount
+    # PPh withheld by the exhibitor, from an accepted quotation: pph_rate % of (price - discount).
+    pph_rate: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal(0), server_default="0"
+    )
+    pph_amount: Mapped[Decimal] = mapped_column(
+        MONEY, nullable=False, default=Decimal(0), server_default="0"
+    )
+    # booth_price - discount_amount + vat_amount - pph_amount
     total_amount: Mapped[Decimal | None] = mapped_column(MONEY)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     # [{"label", "percent", "due_on", "amount"}] from the accepted quotation; shown, not enforced.

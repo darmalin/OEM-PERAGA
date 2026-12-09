@@ -126,6 +126,7 @@ class Amounts:
     rounding_amount: Decimal  # what a rounded total adds to the cost (negative: takes off)
     cost_amount: Decimal  # gross - discounts + rounding, the tax base before the 11/12 factor
     vat_amount: Decimal
+    pph_amount: Decimal  # withheld by the exhibitor, taken off the total
     total_amount: Decimal
     term_amounts: tuple[Decimal, ...]
     term_percents: tuple[Decimal, ...]  # each term's share of the total, as printed
@@ -144,13 +145,16 @@ def compute(
     vat_base_num: int,
     vat_base_den: int,
     vat_amount: Decimal | None = None,
+    pph_rate: Decimal = Decimal(0),
     rounded_total: Decimal | None = None,
     terms: list[Term],
 ) -> Amounts:
     """The Excel sheet's arithmetic. The area is width x length unless given; a percent discount
     is a share of the raw space cost even for shell scheme; VAT is vat_rate % of cost x num/den
-    (12% of 11/12 for IDR) unless typed in. A rounded total sets the total: the VAT and the cost
-    follow from it, the cost's change shown as rounding. Fixed terms are taken first; the percent
+    (12% of 11/12 for IDR) unless typed in. PPh (income tax on renting the space, 10%) is
+    pph_rate % of the cost, withheld by the exhibitor, so it comes off the total. A rounded total
+    sets the total: the VAT, the PPh, and the cost follow from it, the cost's change shown as
+    rounding. Fixed terms are taken first; the percent
     terms share the rest, the last one taking the rounding remainder.
     """
     area = money(
@@ -166,17 +170,24 @@ def compute(
     discount = sum(cuts, Decimal(0))
     cost = gross - discount
     factor = Decimal(vat_base_num) / Decimal(vat_base_den) * vat_rate / HUNDRED
+    withheld = pph_rate / HUNDRED
     rounding = Decimal(0)
     if rounded_total is not None:
+        target = money(rounded_total)
+        # total = cost + VAT - PPh; solve for the cost, then let it take the cents left over.
         if vat_amount is not None:
             vat = money(vat_amount)
+            estimate = (target - vat) / (1 - withheld)
         else:
-            vat = money(rounded_total * factor / (1 + factor)) if factor else Decimal(0)
-        rounding = money(rounded_total) - vat - cost
+            estimate = target / (1 + factor - withheld)
+            vat = money(estimate * factor)
+        pph = money(estimate * withheld)
+        rounding = target - vat + pph - cost
         cost += rounding
     else:
         vat = money(vat_amount) if vat_amount is not None else money(cost * factor)
-    total = cost + vat
+        pph = money(cost * withheld)
+    total = cost + vat - pph
 
     fixed = sum((t.amount or Decimal(0) for t in terms if t.percent is None), Decimal(0))
     rest = total - fixed
@@ -202,6 +213,7 @@ def compute(
         rounding_amount=rounding,
         cost_amount=cost,
         vat_amount=vat,
+        pph_amount=pph,
         total_amount=total,
         term_amounts=tuple(amounts),
         term_percents=percents,

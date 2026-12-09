@@ -36,6 +36,8 @@ SETTINGS = {
         {"label": "First Payment", "percent": "50", "due_on": "2026-11-01"},
         {"label": "Last Payment", "percent": "20", "due_on": "2027-02-01"},
     ],
+    # The Excel sheets these tests follow take no PPh; test_pph_comes_off_the_total does.
+    "pph_rate": "0",
     "signer_name": "Sephy Yusianty",
     "signer_title": "Sales & Marketing",
 }
@@ -475,6 +477,44 @@ async def test_stand_types_minimum_includes_and_dated_terms(storage: MemoryStora
     made = (await quote(other, lead)).json()
     stored = await _letter(made["id"])
     assert (stored["signer_name"], stored["signer_title"]) == ("Second Sales", "Sales & Marketing")
+
+
+async def test_pph_comes_off_the_total() -> None:
+    """Owner request 2026-12-09, PT. Dylan's INATEX sheet: 18 sqm raw space, early bird 15%,
+    VAT 12% of 11/12, PPh 10% withheld: total after tax = cost + VAT - PPh."""
+    edition, admin, lead = await setup(pph_rate="10")
+    settings = (await admin.get(url(edition))).json()
+    assert settings["pph_rate"] == "10.00"
+    body = {
+        "width_m": "3", "length_m": "6", "complimentary_sqm": "0",
+        "discounts": [{"label": "Early Bird Discount", "percent": "15"}],
+        "issued_on": "2026-10-19",
+    }  # fmt: skip
+    r = await quote(admin, lead, **body)
+    assert r.status_code == 201, r.text
+    q = r.json()
+    assert (q["cost_amount"], q["vat_amount"], q["pph_rate"], q["pph_amount"]) == (
+        "77265000.00", "8499150.00", "10.00", "7726500.00",
+    )  # fmt: skip
+    assert q["total_amount"] == "78037650.00"
+    assert [t["amount"] for t in q["terms"]][:2] == ["23411295.00", "39018825.00"]
+    pdf = await admin.get(f"/api/v1/quotations/{q['id']}/pdf")
+    assert pdf.status_code == 200
+
+    # Off for one quotation, and off by default in USD.
+    off = (await quote(admin, lead, **body, pph=False)).json()
+    assert (off["pph_amount"], off["total_amount"]) == ("0.00", "85764150.00")
+    usd = (await quote(admin, lead, **body, currency="USD")).json()
+    assert (usd["pph_rate"], usd["pph_amount"]) == ("0.00", "0.00")
+
+    # A rounded price: the cost, VAT, and PPh follow, and still add up to it.
+    r = await quote(admin, lead, **body, rounded_total="78000000")
+    assert r.status_code == 201, r.text
+    q = r.json()
+    cost, vat, pph = (Decimal(q[k]) for k in ("cost_amount", "vat_amount", "pph_amount"))
+    assert cost + vat - pph == Decimal(q["total_amount"]) == Decimal(78000000)
+    assert abs(pph - cost / 10) < 1
+    assert Decimal(q["rounding_amount"]) == cost - Decimal("77265000")
 
 
 async def _letter(quotation_id: str) -> dict[str, Any]:

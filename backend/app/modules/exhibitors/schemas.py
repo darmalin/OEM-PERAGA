@@ -352,6 +352,8 @@ class ContractOut(BaseModel):
     vat_base_num: int = 11
     vat_base_den: int = 12
     vat_amount: Decimal = Decimal(0)
+    pph_rate: Decimal = Decimal(0)
+    pph_amount: Decimal = Decimal(0)
     total_amount: Decimal | None
     currency: str
     payment_terms: list[ContractTerm] = Field(default_factory=list)

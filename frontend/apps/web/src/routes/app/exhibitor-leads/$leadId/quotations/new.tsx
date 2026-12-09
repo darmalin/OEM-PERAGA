@@ -55,6 +55,7 @@ interface Values {
   discounts: DiscountRow[];
   vat: boolean;
   vat_amount: string;
+  pph: boolean;
   rounded_total: string;
   terms: TermRow[];
   title: string;
@@ -92,6 +93,7 @@ function initial(s: QuotationSettings, lead: { company_name: string; contact_nam
       : [{ label: DISCOUNT_LABELS.includes(s.discount_label) ? s.discount_label : "Special Discount", mode: "percent", value: "" }],
     vat: from ? Number(from.vat_rate) > 0 : currency === "IDR",
     vat_amount: from?.vat_manual ? String(Number(from.vat_amount)) : "",
+    pph: from ? Number(from.pph_rate) > 0 : currency === "IDR",
     rounded_total: from?.rounded_total ? String(Number(from.rounded_total)) : "",
     terms: from
       ? from.terms.map((t) => ({ label: t.label, mode: t.fixed ? "amount" : "percent", value: String(Number(t.fixed ? t.amount : (t.share ?? t.percent))), due_on: t.due_on ?? "" }))
@@ -132,6 +134,7 @@ function body(v: Values, replaces?: string): QuotationInput {
       .map((d) => ({ label: d.label.trim(), ...(d.mode === "percent" ? { percent: d.value } : { amount: d.value }) })),
     vat: v.vat,
     vat_amount: v.vat ? opt(v.vat_amount) : null,
+    pph: v.pph,
     rounded_total: opt(v.rounded_total),
     terms: v.terms.map((t) => ({ label: t.label.trim(), ...(t.mode === "percent" ? { percent: t.value } : { amount: t.value }), due_on: t.due_on || null })),
     title: opt(v.title),
@@ -244,6 +247,7 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
       stand_rate: rateOf(settings, currency, stand),
       raw_rate: rateOf(settings, currency, rawOf(stand)),
       vat: currency === s.currency ? s.vat : currency === "IDR",
+      pph: currency === s.currency ? s.pph : currency === "IDR",
     }));
   };
 
@@ -388,12 +392,18 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
                   VAT {Number(settings.vat_rate)}% on a {settings.vat_base_num}/{settings.vat_base_den} tax base
                 </label>
               </div>
+              <div className="flex items-end pb-2">
+                <label className="flex items-center gap-2 text-[13px]">
+                  <Checkbox checked={v.pph} onCheckedChange={(c) => set("pph", c === true)} />
+                  PPh {Number(settings.pph_rate)}% withheld by the exhibitor
+                </label>
+              </div>
               {v.vat ? (
                 <Field label={`VAT Amount (${v.currency})`} help="Empty: computed from the rate." error={fieldError("vat_amount")}>
                   {(p) => <Input {...p} inputMode="decimal" value={v.vat_amount} onChange={(e) => set("vat_amount", e.target.value.trim())} />}
                 </Field>
               ) : null}
-              <Field label={`Rounded Price (${v.currency})`} help="The total to show, after tax. The cost and VAT adjust to it." error={fieldError("rounded_total")}>
+              <Field label={`Rounded Price (${v.currency})`} help="The total to show, after tax. The cost, VAT, and PPh adjust to it." error={fieldError("rounded_total")}>
                 {(p) => <Input {...p} inputMode="decimal" value={v.rounded_total} onChange={(e) => set("rounded_total", e.target.value.trim())} />}
               </Field>
             </FieldGrid>

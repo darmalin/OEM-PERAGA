@@ -41,6 +41,7 @@ interface Values {
   vat_rate: string;
   vat_base_num: string;
   vat_base_den: string;
+  pph_rate: string;
   terms: TermRow[];
   schedules: { starts_on: string; terms: TermRow[] }[];
 }
@@ -80,6 +81,7 @@ function toValues(s: QuotationSettings): Values {
     vat_rate: String(Number(s.vat_rate)),
     vat_base_num: String(s.vat_base_num),
     vat_base_den: String(s.vat_base_den),
+    pph_rate: String(Number(s.pph_rate)),
     terms: termRows(s.terms),
     schedules: s.term_schedules.map((x) => ({ starts_on: x.starts_on, terms: termRows(x.terms) })),
   };
@@ -143,6 +145,7 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
       vat_rate: v.vat_rate || "0",
       vat_base_num: Number(v.vat_base_num),
       vat_base_den: Number(v.vat_base_den),
+      pph_rate: v.pph_rate || "0",
       terms: termBody(v.terms),
       term_schedules: v.schedules.map((x) => ({ starts_on: x.starts_on, terms: termBody(x.terms) })),
       // Kept as they were: each sales person now signs their own quotations.
@@ -231,7 +234,7 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
           </Field>
         </FieldGrid>
       </Section>
-      <Section title="Discount and VAT">
+      <Section title="Discount and Tax">
         <FieldGrid>
           <Field label="Discount Name" help="The default; each quotation can change it.">{(p) => <Input {...p} value={v.discount_label} maxLength={60} onChange={(e) => set("discount_label", e.target.value)} />}</Field>
           <Field label="VAT (%)" help="On IDR quotations; USD ones start without VAT.">{(p) => <Input {...p} inputMode="decimal" value={v.vat_rate} onChange={(e) => set("vat_rate", e.target.value.trim())} />}</Field>
@@ -239,6 +242,7 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
             <Field label="Tax Base" help="11 / 12">{(p) => <Input {...p} inputMode="numeric" value={v.vat_base_num} onChange={(e) => set("vat_base_num", e.target.value.trim())} />}</Field>
             <Field label="of">{(p) => <Input {...p} inputMode="numeric" value={v.vat_base_den} onChange={(e) => set("vat_base_den", e.target.value.trim())} />}</Field>
           </div>
+          <Field label="PPh (%)" help="Withheld by the exhibitor, taken off the total. On IDR quotations; each one can turn it off." error={errors.pph_rate}>{(p) => <Input {...p} inputMode="decimal" value={v.pph_rate} onChange={(e) => set("pph_rate", e.target.value.trim())} />}</Field>
         </FieldGrid>
       </Section>
       <Section title="Terms of Payment">

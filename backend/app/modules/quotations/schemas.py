@@ -118,6 +118,7 @@ class SettingsIn(BaseModel):
     vat_rate: Percent = Decimal(12)
     vat_base_num: int = Field(default=11, ge=1, le=100)
     vat_base_den: int = Field(default=12, ge=1, le=100)
+    pph_rate: Annotated[Decimal, Field(ge=0, lt=100, max_digits=5, decimal_places=2)] = Decimal(10)
     terms: list[TermIn] = Field(default_factory=list, max_length=10)
     term_schedules: list["TermSchedule"] = Field(default_factory=list, max_length=5)
     signer_name: str | None = Field(default=None, max_length=200)
@@ -159,6 +160,7 @@ class SettingsOut(BaseModel):
     vat_rate: Decimal
     vat_base_num: int
     vat_base_den: int
+    pph_rate: Decimal
     terms: list[TermIn]
     term_schedules: list[TermSchedule]
     signer_name: str | None
@@ -189,6 +191,7 @@ class QuotationIn(BaseModel):
     discounts: list[DiscountIn] = Field(default_factory=list, max_length=2)
     vat: bool | None = None  # None: on for IDR, off for other currencies
     vat_amount: Money | None = None  # typed in instead of computed; only with VAT on
+    pph: bool | None = None  # PPh withheld; None: on for IDR, off for other currencies
     rounded_total: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)] | None = None
     terms: list[QuotationTermIn] | None = None
     title: str | None = Field(default=None, max_length=200)  # printed in the Subject line
@@ -254,6 +257,8 @@ class QuotationPreviewOut(BaseModel):
     rounding_amount: Decimal
     cost_amount: Decimal
     vat_amount: Decimal
+    pph_rate: Decimal
+    pph_amount: Decimal
     total_amount: Decimal
     terms: list[TermOut]
     includes: str | None

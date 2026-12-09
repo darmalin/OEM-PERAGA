@@ -152,3 +152,36 @@ async def test_contract_keeps_a_rounded_total_and_typed_vat(storage: MemoryStora
         "50000000.00",
         "600000000.00",
     )
+
+
+async def test_contract_takes_the_pph(storage: MemoryStorage) -> None:
+    """Owner request 2026-12-09: the contract's total is after the PPh the exhibitor withholds,
+    and a staff discount change keeps it."""
+    edition, admin, lead = await setup(pph_rate="10")
+    b12 = (await add_booth(admin, edition, "B12", area_sqm="18", price="90900000")).json()
+    q = (
+        await quote(
+            admin, lead, booth_id=b12["id"], width_m="3", length_m="6", complimentary_sqm="0",
+            discounts=[{"label": "Early Bird Discount", "percent": "15"}],
+        )
+    ).json()  # fmt: skip
+    assert q["total_amount"] == "78037650.00"
+    assert (await accept(admin, q)).status_code == 200
+    lead = (await move(admin, await lead_now(admin, lead), "OPPORTUNITY")).json()
+    await admin.put(
+        f"{LEADS}/{lead['id']}/booth", json={"booth_id": b12["id"], "version": lead["version"]}
+    )
+    lead = await lead_now(admin, lead)
+    r = await admin.post(f"{LEADS}/{lead['id']}/convert", json={"version": lead["version"]})
+    assert r.status_code == 200, r.text
+    url = contract_url(lead["id"], portal=False)
+    c = (await admin.get(url)).json()
+    assert (c["vat_amount"], c["pph_rate"], c["pph_amount"], c["total_amount"]) == (
+        "8499150.00", "10.00", "7726500.00", "78037650.00",
+    )  # fmt: skip
+
+    r = await admin.patch(url, json={"discount_amount": "0", "version": c["version"]})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    # 90,900,000 + 9,999,000 VAT - 9,090,000 PPh
+    assert (c["pph_amount"], c["total_amount"]) == ("9090000.00", "91809000.00")

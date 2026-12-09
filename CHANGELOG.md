@@ -5,6 +5,15 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Quotation PPh (2026-12-09).
+
+- **PPh**: an IDR quotation takes PPh off the total, as the sales sheet does: the exhibitor
+  withholds 10% of the cost (rent of the space), so total after tax = cost + VAT - PPh. The terms
+  share that total. On for IDR and off for USD by default; each quotation can turn it off, and
+  the rate is in Quotation Settings. The PDF prints a PPh row; a rounded price adjusts it too.
+- The contract takes the quotation's PPh, and its total is after PPh. Quotations and contracts
+  made before have no PPh. Migration 0051.
+
 Application and Contract Form (2026-12-07).
 
 - **Portal**: the exhibitor's Contract page is the Application and Contract Form. It is filled in

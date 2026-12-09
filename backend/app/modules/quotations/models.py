@@ -45,6 +45,7 @@ class QuotationSettings(UUIDPk, Timestamps, Versioned, Base):
             "vat_base_num > 0 AND vat_base_den > 0 AND vat_base_num <= vat_base_den",
             name="vat_base_valid",
         ),
+        CheckConstraint("pph_rate >= 0 AND pph_rate < 100", name="pph_rate_valid"),
     )
 
     edition_id: Mapped[uuid.UUID] = mapped_column(
@@ -75,6 +76,8 @@ class QuotationSettings(UUIDPk, Timestamps, Versioned, Base):
     vat_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=Decimal(12))
     vat_base_num: Mapped[int] = mapped_column(Integer, nullable=False, default=11)
     vat_base_den: Mapped[int] = mapped_column(Integer, nullable=False, default=12)
+    # PPh 4(2) on renting the space, withheld by the exhibitor; on for IDR quotations.
+    pph_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="10")
     # [{"label": "Booking Fee", "percent": "30", "due_on": "2026-07-31"}, ...]
     terms: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
@@ -185,6 +188,9 @@ class ExhibitorQuotation(UUIDPk, Timestamps, Versioned, Base):
     )
     cost_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     vat_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
+    # Withheld by the exhibitor (owner request 2026-12-09): total = cost + VAT - PPh.
+    pph_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
+    pph_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False, server_default="0")
     total_amount: Mapped[Decimal] = mapped_column(MONEY, nullable=False)
     # [{"label", "percent", "due_on", "amount", "fixed"}], amounts summing to the total.
     terms: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)

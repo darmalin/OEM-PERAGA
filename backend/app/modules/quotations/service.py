@@ -73,7 +73,7 @@ AUDIT_FIELDS = ("number", "status", "total_amount", "currency", "replaces_id", "
 SETTINGS_AUDIT_FIELDS = (
     "code", "company_code", "start_number", "place", "letter_name", "event_text", "rates",
     "raw_includes", "shell_includes", "raw_min_sqm", "shell_min_sqm", "discount_label",
-    "vat_rate", "vat_base_num", "vat_base_den", "terms", "term_schedules",
+    "vat_rate", "vat_base_num", "vat_base_den", "pph_rate", "terms", "term_schedules",
     "signer_name", "signer_title",
 )  # fmt: skip
 
@@ -129,6 +129,7 @@ async def _settings_out(
             vat_rate=Decimal(12),
             vat_base_num=11,
             vat_base_den=12,
+            pph_rate=Decimal(10),
             terms=[TermIn.model_validate(t) for t in _default_terms()],
             term_schedules=[],
             signer_name=None,
@@ -197,6 +198,7 @@ async def save_settings(
         "vat_rate": data.vat_rate,
         "vat_base_num": data.vat_base_num,
         "vat_base_den": data.vat_base_den,
+        "pph_rate": data.pph_rate,
         "terms": _jsonable_terms(data.terms),
         "term_schedules": [
             {"starts_on": t.starts_on.isoformat(), "terms": _jsonable_terms(t.terms)}
@@ -323,6 +325,8 @@ async def _build(
     vat_on = data.vat if data.vat is not None else currency == "IDR"
     vat_rate = settings.vat_rate if vat_on else Decimal(0)
     vat_manual = vat_on and data.vat_amount is not None
+    pph_on = data.pph if data.pph is not None else currency == "IDR"
+    pph_rate = settings.pph_rate if pph_on else Decimal(0)
     if data.terms is not None:
         term_rows: list[dict[str, Any]] = [
             {
@@ -361,6 +365,7 @@ async def _build(
         vat_base_num=settings.vat_base_num,
         vat_base_den=settings.vat_base_den,
         vat_amount=data.vat_amount if vat_manual else None,
+        pph_rate=pph_rate,
         rounded_total=data.rounded_total,
         terms=terms,
     )
@@ -433,6 +438,8 @@ async def _build(
         "rounding_amount": amounts.rounding_amount,
         "cost_amount": amounts.cost_amount,
         "vat_amount": amounts.vat_amount,
+        "pph_rate": pph_rate,
+        "pph_amount": amounts.pph_amount,
         "total_amount": amounts.total_amount,
         "terms": [
             {

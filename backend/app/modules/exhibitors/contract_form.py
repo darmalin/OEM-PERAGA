@@ -125,6 +125,8 @@ def _booth(p: _Page, d: FormData) -> None:
             _row(p, "Discount", f"- {_money(c.discount_amount, cur)}")
     if Decimal(str(c.vat_amount or 0)) > 0:
         _row(p, "VAT", _money(c.vat_amount, cur))
+    if Decimal(str(c.pph_amount or 0)) > 0:
+        _row(p, f"PPh {_num(c.pph_rate)}%", f"- {_money(c.pph_amount, cur)}")
     total = c.total_amount if c.total_amount is not None else c.booth_price
     _row(p, "TOTAL", _money(total, cur), BOLD)
     p.down(0.3)

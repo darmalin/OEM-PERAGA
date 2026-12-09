@@ -212,6 +212,13 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
                 f"[{_money(q.cost_amount, cur)} x TAX BASE {base}] x VAT {_num(q.vat_rate)}%"
                 f"  =  {_money(q.vat_amount, cur)}",
             )
+    pph_rate = Decimal(str(q.pph_rate or 0))
+    if pph_rate > 0:
+        p.row(
+            "Less PPh",
+            f"{_money(q.cost_amount, cur)} x PPH {_num(pph_rate)}%  =  {_money(q.pph_amount, cur)}",
+        )
+    if Decimal(str(q.vat_rate)) > 0 or pph_rate > 0:
         p.row("Total after tax", f"=  {_money(q.total_amount, cur)}", BOLD)
     if q.notes:
         p.down(0.5)

@@ -62,7 +62,7 @@ function AcceptQuotation() {
                 )}
                 <li>
                   {isExhibitor(l.stage) ? "The Draft contract" : "The contract made at Convert"} takes the price, the discount
-                  {Number(d.vat_rate) > 0 ? ", the VAT" : ""} and the terms of payment: total {formatMoney(d.total_amount, d.currency)}.
+                  {Number(d.vat_rate) > 0 ? ", the VAT" : ""}{Number(d.pph_rate) > 0 ? ", the PPh" : ""} and the terms of payment: total {formatMoney(d.total_amount, d.currency)}.
                 </li>
                 <li>Another accepted quotation of this lead, if any, becomes Superseded.</li>
               </ul>

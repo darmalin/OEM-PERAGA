@@ -234,6 +234,7 @@ function ContractPanel({
           ["Booth Price", money(c.booth_price, c.currency)],
           ...(Number(c.discount_amount) > 0 ? ([["Discount", money(c.discount_amount, c.currency)]] as [string, string][]) : []),
           ...(Number(c.vat_rate) > 0 ? ([[`VAT ${Number(c.vat_rate)}%`, money(c.vat_amount, c.currency)]] as [string, string][]) : []),
+          ...(Number(c.pph_rate) > 0 ? ([[`PPh ${Number(c.pph_rate)}%`, `- ${money(c.pph_amount, c.currency)}`]] as [string, string][]) : []),
           ["Total", <span key="t" className="font-semibold">{money(c.total_amount, c.currency)}</span>],
           ...(c.quotation_number ? ([["Quotation", c.quotation_number]] as [string, string][]) : []),
           ...(signed ? ([["Signed", date(c.signed_at)], ["Contact Person", [c.pic_salutation, c.pic_name].filter(Boolean).join(" ")], ["Address", c.company_address], [`Tax ID (${c.tax_id_type ?? "NPWP"})`, c.tax_id]] as [string, string | null][]) : []),

@@ -28,7 +28,8 @@ charged sqm   = width x length - complimentary sqm            279 - 21 = 258
 discount      = charged sqm x raw rate x discount %           258 x 5,050,000 x 25% = 325,725,000
 cost          = charged sqm x stand rate - discount           1,302,900,000 - 325,725,000 = 977,175,000
 VAT           = cost x tax base x VAT rate (IDR only)          977,175,000 x 11/12 x 12% = 107,489,250
-total         = cost + VAT                                     1,084,664,250
+PPh           = cost x PPh rate (IDR only), withheld            977,175,000 x 10% = 97,717,500
+total         = cost + VAT - PPh                               986,946,750
 each term     = total x term %; the last term takes the rounding remainder
 ```
 
@@ -45,8 +46,8 @@ Amounts are rounded to 2 decimals, half up.
 | Q5 | The server renders the quotation as a PDF laid out like the Excel sheet. No Excel output. |
 | Q6 | The signer (name, title, signature image) is set per edition, not per user. |
 | Q7 | The PNJS letterhead is one fixed image for every edition. |
-| Q8 | VAT is on by default for IDR and off for USD; staff can change it per quotation. |
-| Q9 | Accepting a quotation sets the lead's booth price; at Convert the contract takes the quotation's price, discount, VAT, and payment terms. |
+| Q8 | VAT and PPh (10%, withheld by the exhibitor) are on by default for IDR and off for USD; staff can change each per quotation. |
+| Q9 | Accepting a quotation sets the lead's booth price; at Convert the contract takes the quotation's price, discount, VAT, PPh, and payment terms; its total is after PPh. |
 | Q10 | No e-mail: staff download the PDF and send it themselves. |
 
 ## Status

@@ -4854,6 +4854,16 @@ export interface components {
              * @default 0
              */
             vat_amount: string;
+            /**
+             * Pph Rate
+             * @default 0
+             */
+            pph_rate: string;
+            /**
+             * Pph Amount
+             * @default 0
+             */
+            pph_amount: string;
             /** Total Amount */
             total_amount: string | null;
             /** Currency */
@@ -8836,6 +8846,8 @@ export interface components {
             vat?: boolean | null;
             /** Vat Amount */
             vat_amount?: number | string | null;
+            /** Pph */
+            pph?: boolean | null;
             /** Rounded Total */
             rounded_total?: number | string | null;
             /** Terms */
@@ -8915,6 +8927,10 @@ export interface components {
             cost_amount: string;
             /** Vat Amount */
             vat_amount: string;
+            /** Pph Rate */
+            pph_rate: string;
+            /** Pph Amount */
+            pph_amount: string;
             /** Total Amount */
             total_amount: string;
             /** Terms */
@@ -9024,6 +9040,10 @@ export interface components {
             cost_amount: string;
             /** Vat Amount */
             vat_amount: string;
+            /** Pph Rate */
+            pph_rate: string;
+            /** Pph Amount */
+            pph_amount: string;
             /** Total Amount */
             total_amount: string;
             /** Terms */
@@ -9578,6 +9598,11 @@ export interface components {
              * @default 12
              */
             vat_base_den: number;
+            /**
+             * Pph Rate
+             * @default 10
+             */
+            pph_rate: number | string;
             /** Terms */
             terms?: components["schemas"]["TermIn-Input"][];
             /** Term Schedules */
@@ -9633,6 +9658,8 @@ export interface components {
             vat_base_num: number;
             /** Vat Base Den */
             vat_base_den: number;
+            /** Pph Rate */
+            pph_rate: string;
             /** Terms */
             terms: components["schemas"]["TermIn-Output"][];
             /** Term Schedules */

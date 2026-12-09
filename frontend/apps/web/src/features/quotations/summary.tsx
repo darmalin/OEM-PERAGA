@@ -2,6 +2,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { label } from "@/lib/labels";
 
 import type { QuotationPreview } from "./queries";
+import { isShell } from "./stands";
 
 const num = (v: string | null | undefined) => (v == null ? "" : String(Number(v)));
 
@@ -16,6 +17,7 @@ export function QuotationSummary({ q }: { q: QuotationPreview }) {
   const byPercent = q.discounts.some((d) => d.percent != null);
   const rounding = Number(q.rounding_amount);
   const vat = Number(q.vat_rate) > 0;
+  const pph = Number(q.pph_rate) > 0;
   const size = `${q.width_m && q.length_m ? `${num(q.width_m)} m x ${num(q.length_m)} m = ` : ""}${num(q.area_sqm)} sqm${q.booth_code ? ` (booth ${q.booth_code})` : ""}`;
   const beforeRounding = String(Number(q.cost_amount) - rounding);
   const rows: [string, string, boolean?][] = [
@@ -23,8 +25,8 @@ export function QuotationSummary({ q }: { q: QuotationPreview }) {
     ["Stand", label("stand_type", q.stand_type)],
     ["Total space booking", size],
     ...(Number(q.complimentary_sqm) > 0 ? ([["Complimentary space", `${num(q.complimentary_sqm)} sqm, charged ${num(q.charged_sqm)} sqm`]] as [string, string][]) : []),
-    [q.stand_type === "SHELL" ? "Shell scheme cost" : "Raw space cost", `${m(q.stand_rate)} /sqm`],
-    ...(byPercent && q.stand_type === "SHELL" ? ([["Raw space cost", `${m(q.raw_rate)} /sqm`]] as [string, string][]) : []),
+    [isShell(q.stand_type) ? "Shell scheme cost" : "Raw space cost", `${m(q.stand_rate)} /sqm`],
+    ...(byPercent && isShell(q.stand_type) ? ([["Raw space cost", `${m(q.raw_rate)} /sqm`]] as [string, string][]) : []),
     ...q.discounts.map((d): [string, string] =>
       d.percent != null
         ? [`${d.label} ${num(d.percent)}%`, `(${num(q.charged_sqm)} sqm x ${m(q.raw_rate)}) x ${num(d.percent)}% = ${m(d.amount)}`]
@@ -35,7 +37,8 @@ export function QuotationSummary({ q }: { q: QuotationPreview }) {
     ...(vat
       ? ([["VAT", q.vat_manual ? `${m(q.vat_amount)} (typed in)` : `[${m(q.cost_amount)} x tax base ${q.vat_base_num}/${q.vat_base_den}] x ${num(q.vat_rate)}% = ${m(q.vat_amount)}`]] as [string, string][])
       : []),
-    [vat ? "Total after tax" : "Total", m(q.total_amount), true],
+    ...(pph ? ([["Less PPh", `${m(q.cost_amount)} x ${num(q.pph_rate)}% = ${m(q.pph_amount)}`]] as [string, string][]) : []),
+    [vat || pph ? "Total after tax" : "Total", m(q.total_amount), true],
   ];
   return (
     <div className="flex flex-col gap-4 text-[13px]">
