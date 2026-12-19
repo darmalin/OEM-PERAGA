@@ -101,7 +101,8 @@ AUDIT_FIELDS = (
     "company_name", "salutation", "contact_name", "email", "phone", "product_categories",
     "booth_preference", "budget_estimate", "notes", "exhibitor_code", "address", "city",
     "post_code", "country", "fax", "notification_email", "job_title", "website",
-    "intended_exhibits", "stage", "lost_reason", "booth_id", "booth_price", "lead_owner_id",
+    "intended_exhibits", "stage", "lost_reason", "booth_id", "booth_price",
+    "booth_price_currency", "lead_owner_id",
 )  # fmt: skip
 _TEXT_FIELDS = (
     "company_name", "contact_name", "product_categories", "booth_preference", "notes",
@@ -220,7 +221,8 @@ async def _out(session: AsyncSession, lead: ExhibitorLead) -> ExhibitorLeadOut:
             booth.currency,
         )
         if out.booth_price is None:  # no agreed price yet: the list price applies
-            out.booth_price = booth.price
+            out.booth_price, out.booth_price_currency = booth.price, booth.currency
+        out.booth_price_currency = out.booth_price_currency or booth.currency
     return out
 
 
@@ -438,7 +440,12 @@ def _stage_changes(lead: ExhibitorLead, data: StageChangeIn) -> dict[str, Any]:
         changes["qualified_at"] = lead.qualified_at or datetime.now(UTC)
     elif target not in BOOTH_STAGES:
         # A booth is held only by an opportunity or an exhibitor; leaving them releases it.
-        changes |= {"booth_id": None, "booth_assigned_at": None, "booth_price": None}
+        changes |= {
+            "booth_id": None,
+            "booth_assigned_at": None,
+            "booth_price": None,
+            "booth_price_currency": None,
+        }
     if target is SalesStage.LOST:
         reason = clean_text(data.lost_reason)
         if reason is None:
@@ -521,23 +528,34 @@ async def assign_booth(
         holder = await repo.booth_holder(session, booth.id)
         if holder is not None and holder[0] != lead.id:
             raise BoothTaken()
+    # A price typed in is in the currency the form shows: the agreed one for the same booth
+    # (an accepted quotation's may differ from the booth's), else the booth's own.
+    price: Decimal | None = None
+    currency: str | None = None
     if booth is None:
-        price = None
-    elif data.price is not None:
-        price = data.price
+        pass
     elif booth.id == lead.booth_id and lead.booth_price is not None:
-        price = lead.booth_price
+        price = data.price if data.price is not None else lead.booth_price
+        currency = lead.booth_price_currency or booth.currency
+    elif data.price is not None:
+        price, currency = data.price, booth.currency
     else:
         # An accepted quotation for this booth (or for no booth in particular) sets the price.
         accepted = await accepted_quotation(session, lead.id)
-        quoted = accepted is not None and accepted.booth_id in (None, booth.id)
-        price = accepted.gross_amount if quoted and accepted else booth.price
-    changes: dict[str, Any] = {"booth_id": target, "booth_price": price}
+        if accepted is not None and accepted.booth_id in (None, booth.id):
+            price, currency = accepted.gross_amount, accepted.currency
+        else:
+            price, currency = booth.price, booth.currency
+    changes: dict[str, Any] = {
+        "booth_id": target,
+        "booth_price": price,
+        "booth_price_currency": currency,
+    }
     if target != lead.booth_id:
         changes["booth_assigned_at"] = datetime.now(UTC) if target else None
     lead = await _save(session, lead, changes, "booth_change")
-    if contract is not None and booth is not None and price is not None:
-        await _reprice_contract(session, contract, price, booth.currency)
+    if contract is not None and price is not None and currency is not None:
+        await _reprice_contract(session, contract, price, currency)
     return await _out(session, lead)
 
 
@@ -608,7 +626,7 @@ async def apply_accepted_quotation(
             raise BoothTaken()
         changes |= {"booth_id": booth.id, "booth_assigned_at": datetime.now(UTC)}
     if changes.get("booth_id") or lead.booth_id is not None:
-        changes["booth_price"] = q.gross_amount
+        changes |= {"booth_price": q.gross_amount, "booth_price_currency": q.currency}
     if changes:
         await _save(session, lead, changes, "quotation_accepted")
     if contract is not None:
@@ -851,7 +869,10 @@ async def convert(
     booth = await repo.get_booth(session, lead.booth_id)
     assert booth is not None  # noqa: S101 - FK
     # The agreed price; the list price only for a lead held before migration 0035 filled it.
-    price = lead.booth_price if lead.booth_price is not None else booth.price
+    if lead.booth_price is not None:
+        price, currency = lead.booth_price, lead.booth_price_currency or booth.currency
+    else:
+        price, currency = booth.price, booth.currency
     account, invitation = await _account_for(session, lead)
     now = datetime.now(UTC)
     lead = await _save(
@@ -875,7 +896,7 @@ async def convert(
         booth_price=price,
         discount_amount=0,
         total_amount=price,
-        currency=booth.currency,
+        currency=currency,
         status=ContractStatus.DRAFT,
         created_by=actor,
         updated_by=actor,
@@ -1132,6 +1153,7 @@ async def fill_contract(
         # Staff only (ContractUpdateIn); the lead keeps the same agreed price.
         contract.booth_price = changes["booth_price"]
         lead.booth_price = contract.booth_price
+        lead.booth_price_currency = contract.currency
     if "discount_amount" in changes or changes.get("booth_price") is not None:
         discount = changes.get("discount_amount", contract.discount_amount) or Decimal(0)
         if discount > contract.booth_price:

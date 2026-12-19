@@ -130,8 +130,9 @@ class ExhibitorLeadOut(BaseModel):
     booth_id: uuid.UUID | None
     booth_code: str | None = None
     booth_assigned_at: datetime | None
-    booth_price: Decimal | None  # agreed price, in the booth's currency
-    booth_list_price: Decimal | None = None  # the booth's own price, for comparison
+    booth_price: Decimal | None  # agreed price, in booth_price_currency
+    booth_price_currency: str | None = None
+    booth_list_price: Decimal | None = None  # the booth's own price, in booth_currency
     booth_currency: str | None = None
     lead_owner_id: uuid.UUID | None
     lead_owner_name: str | None = None

@@ -6252,6 +6252,8 @@ export interface components {
             booth_assigned_at: string | null;
             /** Booth Price */
             booth_price: string | null;
+            /** Booth Price Currency */
+            booth_price_currency?: string | null;
             /** Booth List Price */
             booth_list_price?: string | null;
             /** Booth Currency */

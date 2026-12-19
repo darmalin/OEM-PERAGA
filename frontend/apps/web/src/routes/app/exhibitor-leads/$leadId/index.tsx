@@ -114,8 +114,8 @@ function ExhibitorLeadDetail() {
               {l.booth_code ? (
                 <>
                   <p><span className="tabular font-medium">{l.booth_code}</span> <span className="text-[12px] text-label">since {formatDateTime(l.booth_assigned_at, tz)}</span></p>
-                  <p className="mt-1 tabular">{formatMoney(l.booth_price, l.booth_currency ?? "")}</p>
-                  {l.booth_list_price && l.booth_price !== l.booth_list_price ? (
+                  <p className="mt-1 tabular">{formatMoney(l.booth_price, l.booth_price_currency ?? "")}</p>
+                  {l.booth_list_price && (l.booth_price !== l.booth_list_price || l.booth_price_currency !== l.booth_currency) ? (
                     <p className="text-[12px] text-label tabular">List price {formatMoney(l.booth_list_price, l.booth_currency ?? "")}</p>
                   ) : null}
                 </>

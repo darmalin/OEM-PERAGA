@@ -185,3 +185,107 @@ async def test_contract_takes_the_pph(storage: MemoryStorage) -> None:
     c = r.json()
     # 90,900,000 + 9,999,000 VAT - 9,090,000 PPh
     assert (c["pph_amount"], c["total_amount"]) == ("9090000.00", "91809000.00")
+
+
+async def test_idr_quotation_on_a_usd_booth(storage: MemoryStorage) -> None:
+    """An accepted IDR quotation on a USD booth: the lead's price and its contract stay in IDR,
+    whether the booth is held before or after the acceptance, and through Change Booth."""
+    edition, admin, lead = await setup(pph_rate="10")
+    c11 = await add_booth(admin, edition, "C11", area_sqm="18", price="1000000", currency="USD")
+    c11 = c11.json()
+    assert c11["currency"] == "USD"
+    c12 = await add_booth(admin, edition, "C12", area_sqm="18", price="2000", currency="USD")
+    c12 = c12.json()
+    q = (
+        await quote(
+            admin, lead, booth_id=c11["id"], width_m="3", length_m="6", complimentary_sqm="0",
+            discounts=[{"label": "Early Bird Discount", "percent": "15"}],
+        )
+    ).json()  # fmt: skip
+    assert q["currency"] == "IDR"
+    lead = (await move(admin, lead, "OPPORTUNITY")).json()
+    r = await admin.put(
+        f"{LEADS}/{lead['id']}/booth", json={"booth_id": c11["id"], "version": lead["version"]}
+    )
+    lead = r.json()
+    assert (lead["booth_price"], lead["booth_price_currency"]) == ("1000000.00", "USD")
+
+    # Accepted while the lead holds the booth: the agreed price is the quotation's, in IDR.
+    assert (await accept(admin, q)).status_code == 200
+    lead = await lead_now(admin, lead)
+    assert (lead["booth_price"], lead["booth_price_currency"]) == (q["gross_amount"], "IDR")
+    assert (lead["booth_list_price"], lead["booth_currency"]) == ("1000000.00", "USD")
+
+    r = await admin.post(f"{LEADS}/{lead['id']}/convert", json={"version": lead["version"]})
+    assert r.status_code == 200, r.text
+    url = contract_url(lead["id"], portal=False)
+    c = (await admin.get(url)).json()
+    assert (c["currency"], c["total_amount"]) == ("IDR", q["total_amount"])
+
+    # Change Booth or Price on the same booth: a typed price is in the agreed IDR.
+    lead = await lead_now(admin, lead)
+    r = await admin.put(
+        f"{LEADS}/{lead['id']}/booth",
+        json={"booth_id": c11["id"], "price": "80000000", "version": lead["version"]},
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["booth_price"], r.json()["booth_price_currency"]) == ("80000000.00", "IDR")
+    c = (await admin.get(url)).json()
+    assert (c["booth_price"], c["currency"]) == ("80000000.00", "IDR")
+
+    # Another booth, not quoted: its list price, in its own currency.
+    lead = await lead_now(admin, lead)
+    r = await admin.put(
+        f"{LEADS}/{lead['id']}/booth", json={"booth_id": c12["id"], "version": lead["version"]}
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["booth_price"], r.json()["booth_price_currency"]) == ("2000.00", "USD")
+    c = (await admin.get(url)).json()
+    assert (c["booth_price"], c["currency"]) == ("2000.00", "USD")
+
+    # A price typed in for another booth is in that booth's currency, as the form shows it.
+    lead = await lead_now(admin, lead)
+    r = await admin.put(
+        f"{LEADS}/{lead['id']}/booth",
+        json={"booth_id": c11["id"], "price": "1500", "version": lead["version"]},
+    )
+    assert (r.json()["booth_price"], r.json()["booth_price_currency"]) == ("1500.00", "USD")
+    lead = await lead_now(admin, lead)
+    r = await admin.put(
+        f"{LEADS}/{lead['id']}/booth", json={"booth_id": c12["id"], "version": lead["version"]}
+    )
+    assert r.status_code == 200, r.text
+
+    # Back to the quoted booth: the quotation's price and currency again.
+    lead = await lead_now(admin, lead)
+    r = await admin.put(
+        f"{LEADS}/{lead['id']}/booth", json={"booth_id": c11["id"], "version": lead["version"]}
+    )
+    assert (r.json()["booth_price"], r.json()["booth_price_currency"]) == (q["gross_amount"], "IDR")
+    c = (await admin.get(url)).json()
+    assert (c["booth_price"], c["currency"]) == (q["gross_amount"], "IDR")
+
+
+async def test_idr_quotation_accepted_before_the_usd_booth_is_held(
+    storage: MemoryStorage,
+) -> None:
+    edition, admin, lead = await setup()
+    c11 = await add_booth(admin, edition, "C11", area_sqm="18", price="1000000", currency="USD")
+    c11 = c11.json()
+    q = (
+        await quote(
+            admin, lead, booth_id=c11["id"], width_m="3", length_m="6", complimentary_sqm="0"
+        )
+    ).json()
+    assert (await accept(admin, q)).status_code == 200
+    lead = (await move(admin, await lead_now(admin, lead), "OPPORTUNITY")).json()
+    lead = (
+        await admin.put(
+            f"{LEADS}/{lead['id']}/booth", json={"booth_id": c11["id"], "version": lead["version"]}
+        )
+    ).json()
+    assert (lead["booth_price"], lead["booth_price_currency"]) == (q["gross_amount"], "IDR")
+    r = await admin.post(f"{LEADS}/{lead['id']}/convert", json={"version": lead["version"]})
+    assert r.status_code == 200, r.text
+    c = (await admin.get(contract_url(lead["id"], portal=False))).json()
+    assert (c["booth_price"], c["currency"]) == (q["gross_amount"], "IDR")

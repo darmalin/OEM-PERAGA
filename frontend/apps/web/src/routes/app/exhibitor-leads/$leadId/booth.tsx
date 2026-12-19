@@ -52,8 +52,10 @@ function ChooseBooth() {
     if (choice.kind === "new") setFresh({ hall: "", area: "" });
   };
 
-  const currency = picked?.kind === "listed" ? picked.booth.currency : picked?.kind === "current" ? (l?.booth_currency ?? "") : "";
+  // The same booth keeps its agreed price's currency (an accepted quotation's may differ from the booth's).
+  const currency = picked?.kind === "listed" ? picked.booth.currency : picked?.kind === "current" ? (l?.booth_price_currency ?? "") : "";
   const listPrice = picked?.kind === "listed" ? picked.booth.price : picked?.kind === "current" ? l?.booth_list_price : null;
+  const listCurrency = picked?.kind === "current" ? (l?.booth_currency ?? "") : currency;
   const isNew = picked?.kind === "new";
 
   const save = async (release = false) => {
@@ -77,7 +79,7 @@ function ChooseBooth() {
       void queryClient.invalidateQueries({ queryKey: ["booths"] });
       void queryClient.invalidateQueries({ queryKey: ["exhibitor-leads"] });
       void queryClient.invalidateQueries({ queryKey: ["exhibitor-lead", leadId, "contract"] });
-      notifySuccess(release ? "Booth released" : `Booth ${updated.booth_code ?? ""} held at ${formatMoney(updated.booth_price, updated.booth_currency ?? "")}`, updated.company_name);
+      notifySuccess(release ? "Booth released" : `Booth ${updated.booth_code ?? ""} held at ${formatMoney(updated.booth_price, updated.booth_price_currency ?? "")}`, updated.company_name);
       await navigate({ to: "/app/exhibitor-leads/$leadId", params: { leadId } });
     } catch (e) {
       if (e instanceof ApiError && e.code === "DUPLICATE_BOOTH_CODE") setErrors({ code: "This booth code is already in the list. Search for it instead." });
@@ -90,7 +92,7 @@ function ChooseBooth() {
   const unchanged = picked?.kind === "current" && price === (l?.booth_price ?? "");
   return (
     <Page className="max-w-[900px]">
-      <PageHead title="Choose Booth" back={back} meta={l?.booth_code ? `Holds ${l.booth_code} at ${formatMoney(l.booth_price, l.booth_currency ?? "")} now.` : undefined} />
+      <PageHead title="Choose Booth" back={back} meta={l?.booth_code ? `Holds ${l.booth_code} at ${formatMoney(l.booth_price, l.booth_price_currency ?? "")} now.` : undefined} />
       <Panel>
         {lead.isPending ? <FormSkeleton /> : lead.isError ? <ErrorState error={lead.error} /> : l ? (
           <>
@@ -129,7 +131,7 @@ function ChooseBooth() {
                     label={currency ? `Agreed Price (${currency})` : "Agreed Price"}
                     required
                     error={errors.price}
-                    help={listPrice ? `List price ${formatMoney(listPrice, currency)}. It goes into the contract at Convert; a Draft contract follows it.` : isNew ? "In the edition's currency. Also saved as the new booth's list price." : undefined}
+                    help={listPrice ? `List price ${formatMoney(listPrice, listCurrency)}. It goes into the contract at Convert; a Draft contract follows it.` : isNew ? "In the edition's currency. Also saved as the new booth's list price." : undefined}
                   >
                     {(p) => <Input {...p} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.trim())} />}
                   </Field>

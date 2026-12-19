@@ -211,9 +211,11 @@ class ExhibitorLead(UUIDPk, Timestamps, Versioned, Base):
     converted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     booth_id: Mapped[uuid.UUID | None] = mapped_column()
     booth_assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The price agreed for the held booth, in the booth's currency. Starts at the booth's list
-    # price; staff may change it. Copied into the contract at Convert.
+    # The price agreed for the held booth. Starts at the booth's list price (or an accepted
+    # quotation's); staff may change it. Copied into the contract at Convert.
     booth_price: Mapped[Decimal | None] = mapped_column(MONEY)
+    # booth_price's currency: an accepted quotation's may differ from the booth's own.
+    booth_price_currency: Mapped[str | None] = mapped_column(String(3))
     exhibitor_account_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("exhibitor_accounts.id"), index=True
     )
