@@ -64,6 +64,18 @@ class QuotationSettings(UUIDPk, Timestamps, Versioned, Base):
     rates: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    # Shows sold by package rather than per sqm (INA2027 BAZAR and BYB): one entry is
+    # {"code", "label", "stand_type", "width_m", "length_m", "currency", "price"}, the price of
+    # one package (a 2x2 shell scheme booth, a 2x3 raw space booth, ...). Migration 0052.
+    packages: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    # Currencies whose price already includes VAT ("Booth price includes VAT" on the USD forms).
+    vat_included_currencies: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    # Fixed lines printed beside the rate table, e.g. the double deck's extra 50% of raw space.
+    rate_notes: Mapped[str | None] = mapped_column(Text)
     raw_includes: Mapped[str | None] = mapped_column(Text)
     shell_includes: Mapped[str | None] = mapped_column(Text)
     # Smallest area a quotation may have, by kind; 0 for none (a bazaar sells 2x2 booths).
@@ -132,6 +144,7 @@ class ExhibitorQuotation(UUIDPk, Timestamps, Versioned, Base):
         CheckConstraint(_in("status", list(QuotationStatus)), name="status_valid"),
         CheckConstraint(_in("stand_type", list(StandType)), name="stand_type_valid"),
         CheckConstraint("charged_sqm > 0", name="charged_positive"),
+        CheckConstraint("package_qty >= 1", name="package_qty_positive"),
         CheckConstraint(
             "complimentary_sqm >= 0 AND complimentary_sqm < area_sqm", name="complimentary_valid"
         ),
@@ -156,6 +169,19 @@ class ExhibitorQuotation(UUIDPk, Timestamps, Versioned, Base):
 
     stand_type: Mapped[str] = mapped_column(String(20), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    # A package quotation (migration 0052): the package code and label it printed, and how many
+    # of them. package_qty 1 and no code mean a per-sqm quotation.
+    package_code: Mapped[str | None] = mapped_column(String(20))
+    package_label: Mapped[str | None] = mapped_column(String(100))
+    package_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    # The currency's price already includes VAT (the USD forms).
+    vat_included: Mapped[bool] = mapped_column(
+        nullable=False, default=False, server_default="false"
+    )
+    # The rate table and packages as printed: {"rates", "packages", "vat_included", "rate_notes"}.
+    rate_table: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
     booth_id: Mapped[uuid.UUID | None] = mapped_column()
     booth_code: Mapped[str | None] = mapped_column(String(30))
     width_m: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))

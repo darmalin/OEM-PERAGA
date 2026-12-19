@@ -93,6 +93,59 @@ def _company(p: _Page, d: FormData) -> None:
         _row(p, c.tax_id_type or "Tax ID", c.tax_id)
 
 
+def _rate_table(p: _Page, q: Any, cur: str) -> None:
+    """Every rate and package of the currency, as the paper form lists its options, with the one
+    this quotation used in bold and marked `*` (owner request 2026-12-13)."""
+    table: dict[str, Any] = dict(q.rate_table or {})
+    rates = [r for r in table.get("rates") or [] if r.get("currency") == cur]
+    packages = [x for x in table.get("packages") or [] if x.get("currency") == cur]
+    if not rates and not packages:
+        return
+    cols = (LEFT, LEFT + 205, LEFT + 275, RIGHT)
+    p.need(SMALL_LEADING * 2)
+    p.text(cols[0], "RATE TABLE", BOLD, SMALL)
+    p.c.setFont(BOLD, SMALL)
+    p.c.drawRightString(cols[1], p.y, "Rate")
+    p.c.drawRightString(cols[2], p.y, "Qty")
+    p.c.drawRightString(cols[3], p.y, f"Amount ({cur})")
+    p.y -= SMALL_LEADING
+    used = StandType(q.stand_type)
+    for r in rates:
+        stand = StandType(r["stand_type"])
+        chosen = stand == used and not q.package_code
+        font = BOLD if chosen else REGULAR
+        p.need(SMALL_LEADING)
+        p.text(cols[0], f"{'*' if chosen else ' '} {stand_label(stand).upper()}", font, SMALL)
+        p.c.setFont(font, SMALL)
+        p.c.drawRightString(cols[1], p.y, _money(r["rate"], cur))
+        if chosen:
+            p.c.drawRightString(cols[2], p.y, _num(q.charged_sqm))
+            p.c.drawRightString(cols[3], p.y, _money(q.gross_amount, cur))
+        p.y -= SMALL_LEADING
+    for package in packages:
+        chosen = q.package_code == package["code"]
+        font = BOLD if chosen else REGULAR
+        size = f"{_num(package['width_m'])}x{_num(package['length_m'])} m"
+        p.need(SMALL_LEADING)
+        p.text(
+            cols[0],
+            f"{'*' if chosen else ' '} {package['label']} ({size})",
+            font,
+            SMALL,
+        )
+        p.c.setFont(font, SMALL)
+        p.c.drawRightString(cols[1], p.y, _money(package["price"], cur))
+        if chosen:
+            p.c.drawRightString(cols[2], p.y, _num(q.package_qty))
+            p.c.drawRightString(cols[3], p.y, _money(q.gross_amount, cur))
+        p.y -= SMALL_LEADING
+    notes = table.get("rate_notes")
+    for line in str(notes).splitlines() if notes else []:
+        p.need(SMALL_LEADING)
+        p.text(cols[0], line, ITALIC, SMALL)
+        p.y -= SMALL_LEADING
+
+
 def _booth(p: _Page, d: FormData) -> None:
     c, q, cur = d.contract, d.quotation, d.contract.currency
     _bar(p, "BOOTH RESERVATION")
@@ -102,18 +155,30 @@ def _booth(p: _Page, d: FormData) -> None:
     area = q.area_sqm if q is not None else d.booth_area
     _row(p, "Nett area", f"{_num(area)} sqm" if area is not None else None)
     if q is not None:
-        _row(p, "Stand", stand_label(StandType(q.stand_type)).upper(), BOLD)
-        charged = f"{_num(q.charged_sqm)} sqm"
-        if q.complimentary_sqm and Decimal(str(q.complimentary_sqm)) > 0:
-            charged += f" (of {_num(q.area_sqm)} sqm, {_num(q.complimentary_sqm)} complimentary)"
-        _row(
-            p,
-            "Price",
-            f"{_money(q.stand_rate, cur)} /sqm  x  {charged}  =  {_money(q.gross_amount, cur)}",
-        )
+        _rate_table(p, q, cur)
+        if q.package_code:
+            _row(p, "Package", f"{q.package_label}  x  {q.package_qty}", BOLD)
+            _row(
+                p,
+                "Price",
+                f"{_money(q.stand_rate, cur)} x {q.package_qty}  =  {_money(q.gross_amount, cur)}",
+            )
+        else:
+            _row(p, "Stand", stand_label(StandType(q.stand_type)).upper(), BOLD)
+            charged = f"{_num(q.charged_sqm)} sqm"
+            if q.complimentary_sqm and Decimal(str(q.complimentary_sqm)) > 0:
+                charged += (
+                    f" (of {_num(q.area_sqm)} sqm, {_num(q.complimentary_sqm)} complimentary)"
+                )
+            _row(
+                p,
+                "Price",
+                f"{_money(q.stand_rate, cur)} /sqm  x  {charged}  =  {_money(q.gross_amount, cur)}",
+            )
         for disc in q.discounts or []:
             label = str(disc.get("label") or "Discount")
-            how = f"{_num(disc['percent'])}% of raw space cost, " if disc.get("percent") else ""
+            basis = "package cost" if q.package_code else "raw space cost"
+            how = f"{_num(disc['percent'])}% of {basis}, " if disc.get("percent") else ""
             _row(p, label, f"{how}- {_money(disc['amount'], cur)}")
         rounding = Decimal(str(q.rounding_amount or 0))
         if rounding:
@@ -131,11 +196,13 @@ def _booth(p: _Page, d: FormData) -> None:
     _row(p, "TOTAL", _money(total, cur), BOLD)
     p.down(0.3)
     taxed = Decimal(str(c.vat_amount or 0)) > 0
-    note = "Booth price excludes VAT." if taxed else ""
-    if not taxed and cur != "IDR":
-        note = "Booth price includes VAT."
+    # Without a quotation a foreign currency price is taken to include VAT, as before 0052.
+    included = bool(q.vat_included) if q is not None else cur != "IDR"
+    note = "Booth price excludes VAT." if taxed else "Booth price includes VAT." if included else ""
     if note:
         _row(p, "", note, ITALIC)
+    if q is not None and q.notes:
+        _row(p, "Remarks", q.notes)
     if q is not None and q.includes:
         _row(p, "", f"Includes: {q.includes}", ITALIC)
 

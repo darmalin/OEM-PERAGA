@@ -148,6 +148,8 @@ def compute(
     pph_rate: Decimal = Decimal(0),
     rounded_total: Decimal | None = None,
     terms: list[Term],
+    package_price: Decimal | None = None,
+    package_qty: int = 1,
 ) -> Amounts:
     """The Excel sheet's arithmetic. The area is width x length unless given; a percent discount
     is a share of the raw space cost even for shell scheme; VAT is vat_rate % of cost x num/den
@@ -156,14 +158,23 @@ def compute(
     sets the total: the VAT, the PPh, and the cost follow from it, the cost's change shown as
     rounding. Fixed terms are taken first; the percent
     terms share the rest, the last one taking the rounding remainder.
+
+    A package quotation (the bazaar and by-the-booth forms) prices whole booths: the gross is the
+    package price times the quantity, and a percent discount is a share of that gross, since a
+    package has no raw space rate of its own. `area_sqm` is the package area times the quantity.
     """
     area = money(
         area_sqm if area_sqm is not None else (width_m or Decimal(0)) * (length_m or Decimal(0))
     )
     charged = money(area - complimentary_sqm)
-    gross = money(charged * stand_rate)
+    if package_price is not None:
+        gross = money(package_price * package_qty)
+        discount_base = gross
+    else:
+        gross = money(charged * stand_rate)
+        discount_base = charged * raw_rate
     cuts = tuple(
-        money(charged * raw_rate * d.percent / HUNDRED) if d.percent is not None
+        money(discount_base * d.percent / HUNDRED) if d.percent is not None
         else money(d.amount or Decimal(0))
         for d in discounts
     )  # fmt: skip

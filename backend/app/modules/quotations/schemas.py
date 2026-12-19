@@ -29,6 +29,36 @@ class Rate(BaseModel):
     rate: Money  # per sqm
 
 
+class PackageIn(BaseModel):
+    """A show sold by whole booth rather than per sqm (INA2027 BAZAR and BYB)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: Code
+    label: str = Field(min_length=1, max_length=100)
+    stand_type: StandType
+    width_m: Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
+    length_m: Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
+    currency: Currency
+    price: Money  # of one package
+
+    @model_validator(mode="after")
+    def _check(self) -> "PackageIn":
+        if self.stand_type in LEGACY_STANDS:
+            raise ValueError("Choose the stand with its open sides, e.g. raw space one side open.")
+        return self
+
+
+class PackageOut(BaseModel):
+    code: str
+    label: str
+    stand_type: StandType
+    width_m: Decimal
+    length_m: Decimal
+    currency: str
+    price: Decimal
+
+
 class TermIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -110,6 +140,11 @@ class SettingsIn(BaseModel):
     letter_name: str | None = Field(default=None, max_length=500)
     event_text: str | None = Field(default=None, max_length=500)
     rates: list[Rate] = Field(default_factory=list, max_length=20)
+    packages: list[PackageIn] = Field(default_factory=list, max_length=50)
+    # Currencies whose price already includes VAT, e.g. ["USD"] for the USD forms.
+    vat_included_currencies: list[Currency] = Field(default_factory=list, max_length=10)
+    # Printed beside the rate table, e.g. the double deck's extra 50% of raw space.
+    rate_notes: str | None = Field(default=None, max_length=1000)
     raw_includes: str | None = Field(default=None, max_length=1000)
     shell_includes: str | None = Field(default=None, max_length=1000)
     raw_min_sqm: Sqm = Decimal(18)
@@ -136,6 +171,11 @@ class SettingsIn(BaseModel):
         pairs = [(r.currency, r.stand_type) for r in self.rates]
         if len(pairs) != len(set(pairs)):
             raise ValueError("One rate per currency and stand type.")
+        packages = [(p.code, p.currency) for p in self.packages]
+        if len(packages) != len(set(packages)):
+            raise ValueError("One package per code and currency.")
+        if len(self.vat_included_currencies) != len(set(self.vat_included_currencies)):
+            raise ValueError("Name each currency once.")
         return self
 
 
@@ -152,6 +192,9 @@ class SettingsOut(BaseModel):
     letter_name: str | None
     event_text: str | None
     rates: list[Rate]
+    packages: list[PackageOut]
+    vat_included_currencies: list[str]
+    rate_notes: str | None
     raw_includes: str | None
     shell_includes: str | None
     raw_min_sqm: Decimal
@@ -177,8 +220,11 @@ class QuotationIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    stand_type: StandType
+    stand_type: StandType | None = None  # from the package when one is chosen
     currency: Currency | None = None  # the edition's default currency
+    # A package of the settings (a whole booth); then the size comes from it.
+    package_code: str | None = Field(default=None, max_length=20)
+    package_qty: int = Field(default=1, ge=1, le=999)
     booth_id: uuid.UUID | None = None
     booth_code: str | None = Field(default=None, max_length=30)  # a booth not in the list yet
     width_m: Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)] | None = None
@@ -206,11 +252,16 @@ class QuotationIn(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> "QuotationIn":
-        if self.stand_type in LEGACY_STANDS:
-            raise ValueError("Choose the stand with its open sides, e.g. raw space one side open.")
-        # A listed booth can supply the area; otherwise the size is needed.
+        if self.package_code is None:
+            if self.stand_type is None:
+                raise ValueError("Choose the stand, or a package.")
+            if self.stand_type in LEGACY_STANDS:
+                raise ValueError(
+                    "Choose the stand with its open sides, e.g. raw space one side open."
+                )
+        # A listed booth or a package can supply the area; otherwise the size is needed.
         no_size = self.area_sqm is None and (self.width_m is None or self.length_m is None)
-        if no_size and self.booth_id is None:
+        if no_size and self.booth_id is None and self.package_code is None:
             raise ValueError("Enter the width and length, or the area.")
         if self.booth_id is not None and self.booth_code is not None:
             raise ValueError("Choose a listed booth or type a booth code, not both.")
@@ -238,6 +289,10 @@ class QuotationPreviewOut(BaseModel):
     attention: str | None
     stand_type: StandType
     currency: str
+    package_code: str | None = None
+    package_label: str | None = None
+    package_qty: int = 1
+    vat_included: bool = False
     booth_code: str | None
     width_m: Decimal | None
     length_m: Decimal | None

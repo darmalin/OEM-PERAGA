@@ -5,6 +5,23 @@ Add an entry here in the same commit as the change, so a tag never ships somethi
 
 ## Unreleased
 
+Package quotations, VAT-included prices, and the form's rate table (2026-12-13).
+
+- **Packages**: a show can be sold by whole booth rather than per sqm, as INA2027 BAZAR (2x2 and
+  4x2 shell scheme) and INA2027 BYB (a 2x3 booth, raw or shell) do. Quotation Settings holds the
+  packages (code, name, stand, size, currency, price); a quotation picks one and a quantity, and
+  a percent discount is then a share of the package cost. Migration 0052.
+- **VAT included**: the settings name the currencies whose price already includes VAT, as the USD
+  forms print "Booth price includes VAT". The quotation and its PDF say so instead of guessing.
+  VAT is not added on such a currency by default, and a quotation asking for it is refused.
+  Untaxed foreign currency quotations made before keep the line on the contract form.
+- A package quotation takes the price typed for the company, keeps its booth, has no
+  complimentary space, and prints its size as one booth times the quantity.
+- **Application and Contract Form**: the booth section prints the whole rate table and the packages
+  of the currency with the one this quotation used in bold, plus the Early Bird line, the Remarks,
+  and the rate notes (the double deck's extra 50%).
+- The quotation PDF prints a package cost and its discounts the same way.
+
 Quotation PPh (2026-12-09).
 
 - **PPh**: an IDR quotation takes PPh off the total, as the sales sheet does: the exhibitor

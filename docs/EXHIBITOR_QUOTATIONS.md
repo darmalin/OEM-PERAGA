@@ -35,6 +35,28 @@ each term     = total x term %; the last term takes the rounding remainder
 
 Amounts are rounded to 2 decimals, half up.
 
+## Packages and VAT-included prices (2026-12-13)
+
+The official Application and Contract Forms of INA2027 sell some shows by whole booth, not per sqm:
+
+| Form | Sale unit | Price |
+|---|---|---|
+| INA2027 BAZAR IDR | 2x2 shell scheme | Rp 7,500,000 |
+| INA2027 BAZAR IDR | 4x2 shell scheme | Rp 14,500,000 |
+| INA2027 BYB IDR | 2x3 raw space | Rp 15,000,000 |
+| INA2027 BYB IDR | 2x3 shell scheme | Rp 17,500,000 |
+
+Quotation Settings holds a `packages` list (`code`, `label`, `stand_type`, `width_m`, `length_m`,
+`currency`, `price`). A quotation with a `package_code` and a `package_qty` prices
+`price x quantity`; the area is the package area times the quantity, the minimum stand size does
+not apply, and a percent discount is a share of the package cost (a package has no raw space rate).
+The quotation stores `package_code`, `package_label`, `package_qty`, and the `rate_table` it
+printed, so the contract form can show every option.
+
+The USD forms print "Booth price includes VAT". The settings name those currencies in
+`vat_included_currencies`; the quotation stores `vat_included` and its PDF and contract form say so.
+The VAT itself stays off for USD (the price already contains it).
+
 ## Decisions (owner, 2026-11-13: all defaults)
 
 | # | Decision |
@@ -49,6 +71,9 @@ Amounts are rounded to 2 decimals, half up.
 | Q8 | VAT and PPh (10%, withheld by the exhibitor) are on by default for IDR and off for USD; staff can change each per quotation. |
 | Q9 | Accepting a quotation sets the lead's booth price; at Convert the contract takes the quotation's price, discount, VAT, PPh, and payment terms; its total is after PPh. |
 | Q10 | No e-mail: staff download the PDF and send it themselves. |
+| Q11 | A show may sell packages (whole booths) instead of per sqm; a percent discount on a package is a share of the package cost (owner request 2026-12-13). |
+| Q12 | A currency named in `vat_included_currencies` prints "Booth price includes VAT" and keeps VAT off (owner request 2026-12-13). |
+| Q13 | The contract form prints the rate table and packages of the quotation's currency with the used option in bold, plus the rate notes and the quotation's remarks (owner request 2026-12-13). |
 
 ## Status
 
@@ -78,3 +103,6 @@ chapter. Summary: [FEATURES/14-exhibitor-quotations.md](../FEATURES/14-exhibitor
   previous one is marked Superseded. Statuses: `ISSUED`, `SUPERSEDED`, `ACCEPTED`, `CANCELLED`.
 - Each quotation stores what was printed: recipient, stand type, sizes, rates, discount, VAT
   settings, terms, signer, and the computed amounts, so later setting changes never alter it.
+- Packages and VAT-included prices (migration 0052): `quotation_settings.packages`,
+  `vat_included_currencies`, and `rate_notes`; each quotation keeps `package_code`,
+  `package_label`, `package_qty`, `vat_included`, and the printed `rate_table`.

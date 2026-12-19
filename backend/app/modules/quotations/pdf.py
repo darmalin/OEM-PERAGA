@@ -147,10 +147,14 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
 
     size = f"{_num(q.area_sqm)} sqm"
     if q.width_m and q.length_m:
-        size = f"{_num(q.width_m)} m  x  {_num(q.length_m)} m  =  {size}"
+        # A package's width and length are of one booth; the area is of them all.
+        times = f"  x  {q.package_qty}" if q.package_code and q.package_qty > 1 else ""
+        size = f"{_num(q.width_m)} m  x  {_num(q.length_m)} m{times}  =  {size}"
     if q.booth_code:
         size += f"  (booth {q.booth_code})"
     p.row("Total space booking", size)
+    if q.package_code:
+        p.row("Package", f"{q.package_label}  x  {q.package_qty}")
     if q.complimentary_sqm and Decimal(str(q.complimentary_sqm)) > 0:
         p.row(
             "Complimentary space",
@@ -158,7 +162,11 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
         )
     discounts: list[dict[str, Any]] = list(q.discounts or [])
     by_percent = any(d.get("percent") is not None for d in discounts)
-    if is_shell(stand):
+    if q.package_code:
+        p.row("Package cost", f"{_money(q.stand_rate, cur)} x {q.package_qty}")
+        if q.includes:
+            p.row("", f"(Include : {q.includes})", ITALIC)
+    elif is_shell(stand):
         p.row("Shell scheme cost", f"{_money(q.stand_rate, cur)} /sqm")
         if q.includes:
             p.row("", f"(Include : {q.includes})", ITALIC)
@@ -175,17 +183,28 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
         label = str(d.get("label") or "Discount")
         if d.get("percent") is not None:
             pct = _num(d["percent"])
-            p.row(label, f"{pct}% of raw space cost")
-            p.row(
-                "",
-                f"({charged} x {_money(q.raw_rate, cur)}) x {pct}%  =  {_money(d['amount'], cur)}",
-            )
+            if q.package_code:
+                p.row(label, f"{pct}% of package cost")
+                p.row(
+                    "",
+                    f"({_money(q.gross_amount, cur)}) x {pct}%  =  {_money(d['amount'], cur)}",
+                )
+            else:
+                p.row(label, f"{pct}% of raw space cost")
+                p.row(
+                    "",
+                    f"({charged} x {_money(q.raw_rate, cur)}) x {pct}%"
+                    f"  =  {_money(d['amount'], cur)}",
+                )
         else:
             p.row(label, _money(d["amount"], cur))
     if discounts:
         p.down(0.5)
-    space = "shell scheme" if is_shell(stand) else "raw space"
-    basis = f"(Total space x {space})"
+    if q.package_code:
+        basis = "(Package cost)"
+    else:
+        space = "shell scheme" if is_shell(stand) else "raw space"
+        basis = f"(Total space x {space})"
     total_discount = _money(q.discount_amount, cur)
     p.row("Cost of participant", f"{basis} - discount" if discounts else basis)
     p.row(
@@ -220,6 +239,8 @@ def render(q: Any, edition_name: str, signature: bytes | None) -> bytes:
         )
     if Decimal(str(q.vat_rate)) > 0 or pph_rate > 0:
         p.row("Total after tax", f"=  {_money(q.total_amount, cur)}", BOLD)
+    if q.vat_included:
+        p.row("", "Booth price includes VAT.", ITALIC)
     if q.notes:
         p.down(0.5)
         for line in q.notes.splitlines():

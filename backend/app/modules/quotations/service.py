@@ -69,12 +69,15 @@ WRITE = "exhibitor_lead.update"
 SETTINGS = "booth.manage"  # rates are booth prices; the same people keep both
 ENTITY = "exhibitor_quotation"
 SETTINGS_ENTITY = "quotation_settings"
-AUDIT_FIELDS = ("number", "status", "total_amount", "currency", "replaces_id", "cancel_reason")
+AUDIT_FIELDS = (
+    "number", "status", "total_amount", "currency", "replaces_id", "cancel_reason",
+    "package_code", "package_qty",
+)  # fmt: skip
 SETTINGS_AUDIT_FIELDS = (
     "code", "company_code", "start_number", "place", "letter_name", "event_text", "rates",
-    "raw_includes", "shell_includes", "raw_min_sqm", "shell_min_sqm", "discount_label",
-    "vat_rate", "vat_base_num", "vat_base_den", "pph_rate", "terms", "term_schedules",
-    "signer_name", "signer_title",
+    "packages", "vat_included_currencies", "rate_notes", "raw_includes", "shell_includes",
+    "raw_min_sqm", "shell_min_sqm", "discount_label", "vat_rate", "vat_base_num", "vat_base_den",
+    "pph_rate", "terms", "term_schedules", "signer_name", "signer_title",
 )  # fmt: skip
 
 
@@ -121,6 +124,9 @@ async def _settings_out(
             letter_name=edition.name,
             event_text=None,
             rates=[],
+            packages=[],
+            vat_included_currencies=[],
+            rate_notes=None,
             raw_includes=DEFAULT_RAW_INCLUDES,
             shell_includes=DEFAULT_SHELL_INCLUDES,
             raw_min_sqm=DEFAULT_RAW_MIN_SQM,
@@ -190,6 +196,20 @@ async def save_settings(
             {"currency": r.currency, "stand_type": str(r.stand_type), "rate": str(r.rate)}
             for r in data.rates
         ],
+        "packages": [
+            {
+                "code": p.code.upper(),
+                "label": p.label.strip(),
+                "stand_type": str(p.stand_type),
+                "width_m": str(p.width_m),
+                "length_m": str(p.length_m),
+                "currency": p.currency,
+                "price": str(p.price),
+            }
+            for p in data.packages
+        ],
+        "vat_included_currencies": list(data.vat_included_currencies),
+        "rate_notes": clean_text(data.rate_notes),
         "raw_includes": clean_text(data.raw_includes),
         "shell_includes": clean_text(data.shell_includes),
         "raw_min_sqm": data.raw_min_sqm,
@@ -269,6 +289,14 @@ def _rate(settings: QuotationSettings, currency: str, stand_type: StandType) -> 
     return None
 
 
+def _package(settings: QuotationSettings, code: str, currency: str) -> dict[str, Any] | None:
+    """The package of that code in that currency; a code is unique per currency."""
+    for p in settings.packages:
+        if p["code"] == code and p["currency"] == currency:
+            return p
+    return None
+
+
 async def _build(
     session: AsyncSession, lead: ExhibitorLead, data: QuotationIn
 ) -> tuple[dict[str, Any], QuotationSettings, Edition]:
@@ -284,45 +312,85 @@ async def _build(
     currency = data.currency or edition.default_currency
     errors: dict[str, str] = {}
 
+    package: dict[str, Any] | None = None
+    stand_type = data.stand_type
+    width_m, length_m = data.width_m, data.length_m
+    package_qty = 1
+    if data.package_code:
+        code = data.package_code.strip().upper()  # the settings keep the codes upper case
+        package = _package(settings, code, currency)
+        if package is None:
+            errors["package_code"] = f"No package “{code}” in {currency} in the settings."
+        else:
+            stand_type = StandType(package["stand_type"])
+            width_m = Decimal(str(package["width_m"]))
+            length_m = Decimal(str(package["length_m"]))
+            package_qty = data.package_qty
+    if stand_type is None:
+        errors["stand_type"] = "Choose the stand, or a package."
+
     booth_code = clean_text(data.booth_code)
     area = data.area_sqm
+    booth_area: Decimal | None = None
     if data.booth_id is not None:
         booth = await exhibitors_repo.get_booth(session, data.booth_id)
         if booth is None or booth.edition_id != lead.edition_id:
             raise NotFound("Booth not found.")
         booth_code = booth.code
-        if area is None and (data.width_m is None or data.length_m is None):
-            area = booth.area_sqm
-    elif area is None and (data.width_m is None or data.length_m is None):
+        booth_area = booth.area_sqm
+    if package is not None:
+        # A package is whole booths: the area and the price follow the quantity.
+        area = (width_m or Decimal(0)) * (length_m or Decimal(0)) * package_qty
+        if data.complimentary_sqm > 0:
+            errors["complimentary_sqm"] = "A package has no complimentary space."
+    elif booth_area is not None:
+        if area is None and (width_m is None or length_m is None):
+            area = booth_area
+    elif area is None and (width_m is None or length_m is None):
         errors["area_sqm"] = "Enter the width and length, or the area."
 
-    stand_rate = data.stand_rate
-    if stand_rate is None:
-        stand_rate = _rate(settings, currency, data.stand_type)
-    if stand_rate is None:
-        errors["stand_rate"] = f"No {data.stand_type.lower()} rate in {currency} in the settings."
-    raw_rate = data.raw_rate
-    if raw_rate is None:
-        raw_stand = raw_of(data.stand_type)
-        raw_rate = (
-            stand_rate if raw_stand == data.stand_type else _rate(settings, currency, raw_stand)
-        )
-    shell = is_shell(data.stand_type)
+    stand_rate: Decimal | None = None
+    raw_rate: Decimal | None = None
+    if stand_type is not None:
+        if package is not None:
+            stand_rate = (
+                data.stand_rate if data.stand_rate is not None else Decimal(str(package["price"]))
+            )
+            raw_rate = data.raw_rate if data.raw_rate is not None else stand_rate
+        else:
+            stand_rate = data.stand_rate
+            if stand_rate is None:
+                stand_rate = _rate(settings, currency, stand_type)
+            if stand_rate is None:
+                errors["stand_rate"] = (
+                    f"No {stand_type.lower()} rate in {currency} in the settings."
+                )
+            raw_rate = data.raw_rate
+            if raw_rate is None:
+                raw_stand = raw_of(stand_type)
+                raw_rate = (
+                    stand_rate if raw_stand == stand_type else _rate(settings, currency, raw_stand)
+                )
+    shell = is_shell(stand_type) if stand_type is not None else False
     minimum = settings.shell_min_sqm if shell else settings.raw_min_sqm
     size = area
     if size is None:
-        size = (data.width_m or Decimal(0)) * (data.length_m or Decimal(0))
-    if minimum and size < minimum:
+        size = (width_m or Decimal(0)) * (length_m or Decimal(0))
+    if package is None and minimum and size < minimum:
         kind = "shell scheme" if shell else "raw space"
         errors["area_sqm"] = f"A {kind} stand is at least {minimum.normalize():f} sqm."
-    if raw_rate is None and any(d.percent is not None for d in data.discounts):
+    if package is None and raw_rate is None and any(d.percent is not None for d in data.discounts):
         errors["raw_rate"] = f"No raw space rate in {currency} for the discount."
+    vat_included = currency in settings.vat_included_currencies
+    if vat_included and data.vat:
+        errors["vat"] = f"The {currency} prices already include VAT."
     if errors:
         raise ValidationFailed(fields=errors)
     assert stand_rate is not None  # noqa: S101 - checked above
+    assert stand_type is not None  # noqa: S101 - checked above
 
     issued_on = data.issued_on or _today(edition)
-    vat_on = data.vat if data.vat is not None else currency == "IDR"
+    vat_on = data.vat if data.vat is not None else currency == "IDR" and not vat_included
     vat_rate = settings.vat_rate if vat_on else Decimal(0)
     vat_manual = vat_on and data.vat_amount is not None
     pph_on = data.pph if data.pph is not None else currency == "IDR"
@@ -354,8 +422,8 @@ async def _build(
     ]
     discounts = [Discount(d.label.strip(), d.percent, d.amount) for d in data.discounts]
     amounts = compute(
-        width_m=data.width_m,
-        length_m=data.length_m,
+        width_m=width_m,
+        length_m=length_m,
         area_sqm=area,
         complimentary_sqm=data.complimentary_sqm,
         stand_rate=stand_rate,
@@ -368,6 +436,9 @@ async def _build(
         pph_rate=pph_rate,
         rounded_total=data.rounded_total,
         terms=terms,
+        # The package price, or the one typed for this company, as a per-sqm rate can be.
+        package_price=stand_rate if package is not None else None,
+        package_qty=package_qty,
     )
     if amounts.charged_sqm <= 0 or data.complimentary_sqm >= amounts.area_sqm:
         raise ValidationFailed(
@@ -406,12 +477,22 @@ async def _build(
         or lead.address,
         "attention": clean_text(data.attention)
         or " ".join(x for x in (lead.salutation, lead.contact_name) if x),
-        "stand_type": str(data.stand_type),
+        "stand_type": str(stand_type),
         "currency": currency,
+        "package_code": package["code"] if package is not None else None,
+        "package_label": package["label"] if package is not None else None,
+        "package_qty": package_qty,
+        "vat_included": vat_included,
+        "rate_table": {
+            "rates": settings.rates,
+            "packages": settings.packages,
+            "vat_included": vat_included,
+            "rate_notes": settings.rate_notes,
+        },
         "booth_id": data.booth_id,
         "booth_code": booth_code,
-        "width_m": data.width_m,
-        "length_m": data.length_m,
+        "width_m": width_m,
+        "length_m": length_m,
         "area_sqm": amounts.area_sqm,
         "complimentary_sqm": data.complimentary_sqm,
         "charged_sqm": amounts.charged_sqm,

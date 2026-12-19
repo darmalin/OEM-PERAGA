@@ -5,13 +5,14 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { type QuotationSettings, quotationSettingsQuery } from "@/features/quotations/queries";
-import { STANDS, standLabel } from "@/features/quotations/stands";
+import { STANDS, standLabel, type Stand } from "@/features/quotations/stands";
 import { can, useMe } from "@/lib/auth";
 import { useEdition } from "@/lib/edition";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { Button } from "@/ui/button";
+import { Checkbox } from "@/ui/checkbox";
 import { Field, FieldGrid, Section } from "@/ui/field";
-import { Input, Textarea } from "@/ui/input";
+import { Input, Select, Textarea } from "@/ui/input";
 import { FormActions, Page, PageHead, Panel } from "@/ui/page";
 import { ErrorState, FormSkeleton, NoAccess, NoEdition } from "@/ui/states";
 
@@ -33,6 +34,9 @@ interface Values {
   letter_name: string;
   event_text: string;
   rates: Record<string, string>;
+  packages: PackageRow[];
+  vat_included: string[];
+  rate_notes: string;
   raw_includes: string;
   shell_includes: string;
   raw_min_sqm: string;
@@ -44,6 +48,16 @@ interface Values {
   pph_rate: string;
   terms: TermRow[];
   schedules: { starts_on: string; terms: TermRow[] }[];
+}
+
+interface PackageRow {
+  code: string;
+  label: string;
+  stand_type: Stand;
+  width_m: string;
+  length_m: string;
+  currency: string;
+  price: string;
 }
 
 interface TermRow {
@@ -73,6 +87,17 @@ function toValues(s: QuotationSettings): Values {
     letter_name: s.letter_name ?? "",
     event_text: s.event_text ?? "",
     rates: Object.fromEntries(s.rates.map((r) => [`${r.currency}:${r.stand_type}`, String(Number(r.rate))])),
+    packages: s.packages.map((p) => ({
+      code: p.code,
+      label: p.label,
+      stand_type: p.stand_type as Stand,
+      width_m: String(Number(p.width_m)),
+      length_m: String(Number(p.length_m)),
+      currency: p.currency,
+      price: String(Number(p.price)),
+    })),
+    vat_included: [...s.vat_included_currencies],
+    rate_notes: s.rate_notes ?? "",
     raw_includes: s.raw_includes ?? "",
     shell_includes: s.shell_includes ?? "",
     raw_min_sqm: String(Number(s.raw_min_sqm)),
@@ -109,6 +134,7 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((s) => ({ ...s, [k]: value }));
+  const setPackage = (i: number, patch: Partial<PackageRow>) => set("packages", v.packages.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
   const save = async () => {
     const e: Record<string, string> = {};
@@ -121,6 +147,14 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
     for (const k of ["raw_min_sqm", "shell_min_sqm"] as const) {
       if (v[k] && !NUMBER.test(v[k])) e[k] = "Enter a number, e.g. 18.";
     }
+    v.packages.forEach((p, i) => {
+      if (!/^[A-Za-z0-9-]{1,20}$/.test(p.code.trim())) e[`package:${i}:code`] = "Letters and digits, e.g. B4X2.";
+      if (!p.label.trim()) e[`package:${i}:label`] = "Give the package a name.";
+      if (!NUMBER.test(p.width_m) || !NUMBER.test(p.length_m) || Number(p.width_m) <= 0 || Number(p.length_m) <= 0) e[`package:${i}:size`] = "Enter the width and length in metres.";
+      if (!NUMBER.test(p.price) || Number(p.price) <= 0) e[`package:${i}:price`] = "Enter the price, e.g. 14500000.";
+    });
+    const packageKeys = v.packages.map((p) => `${p.code.trim().toUpperCase()}:${p.currency}`);
+    if (new Set(packageKeys).size !== packageKeys.length) e.packages = "One package per code and currency.";
     const terms = termError(v.terms);
     if (terms) e.terms = terms;
     v.schedules.forEach((x, i) => {
@@ -137,6 +171,9 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
       letter_name: v.letter_name.trim() || null,
       event_text: v.event_text.trim() || null,
       rates: RATE_CELLS.filter(([cur, stand]) => v.rates[`${cur}:${stand}`]).map(([cur, stand]) => ({ currency: cur, stand_type: stand, rate: v.rates[`${cur}:${stand}`] ?? "0" })),
+      packages: v.packages.map((p) => ({ code: p.code.trim().toUpperCase(), label: p.label.trim(), stand_type: p.stand_type, width_m: p.width_m, length_m: p.length_m, currency: p.currency, price: p.price })),
+      vat_included_currencies: v.vat_included,
+      rate_notes: v.rate_notes.trim() || null,
       raw_includes: v.raw_includes.trim() || null,
       shell_includes: v.shell_includes.trim() || null,
       raw_min_sqm: v.raw_min_sqm || "0",
@@ -232,7 +269,44 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
           <Field label="Smallest Shell Scheme (sqm)" help="0: any size." error={errors.shell_min_sqm}>
             {(p) => <Input {...p} inputMode="decimal" value={v.shell_min_sqm} onChange={(e) => set("shell_min_sqm", e.target.value.trim())} />}
           </Field>
+          <Field label="Rate Notes" className="md:col-span-2 lg:col-span-3" help="Fixed lines printed beside the rate table, e.g. the double deck's extra 50% of raw space.">
+            {(p) => <Textarea {...p} rows={2} value={v.rate_notes} maxLength={1000} onChange={(e) => set("rate_notes", e.target.value)} />}
+          </Field>
         </FieldGrid>
+      </Section>
+      <Section title="Booth Packages">
+        <p className="text-[13px] text-muted">
+          For shows sold by whole booth rather than per sqm (a bazaar's 2x2 and 4x2, a 2x3 booth).
+          A package sets the stand, size, currency, and price; a quotation picks one and a quantity.
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          {v.packages.map((p, i) => (
+            <div key={i} className="grid grid-cols-[96px_minmax(0,1fr)_160px_88px_88px_88px_120px_auto] items-end gap-3 max-xl:grid-cols-2">
+              <Field label="Code" error={errors[`package:${i}:code`]}>{(f) => <Input {...f} value={p.code} maxLength={20} onChange={(e) => setPackage(i, { code: e.target.value.toUpperCase() })} />}</Field>
+              <Field label="Name" error={errors[`package:${i}:label`]}>{(f) => <Input {...f} value={p.label} maxLength={100} onChange={(e) => setPackage(i, { label: e.target.value })} />}</Field>
+              <Field label="Stand">{(f) => (
+                <Select {...f} value={p.stand_type} onChange={(e) => setPackage(i, { stand_type: e.target.value as Stand })}>
+                  {STANDS.map((st) => <option key={st} value={st}>{standLabel(st)}</option>)}
+                </Select>
+              )}</Field>
+              <Field label="Width (m)" error={errors[`package:${i}:size`]}>{(f) => <Input {...f} inputMode="decimal" value={p.width_m} onChange={(e) => setPackage(i, { width_m: e.target.value.trim() })} />}</Field>
+              <Field label="Length (m)">{(f) => <Input {...f} inputMode="decimal" value={p.length_m} onChange={(e) => setPackage(i, { length_m: e.target.value.trim() })} />}</Field>
+              <Field label="Currency">{(f) => (
+                <Select {...f} value={p.currency} onChange={(e) => setPackage(i, { currency: e.target.value })}>
+                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </Select>
+              )}</Field>
+              <Field label="Price" error={errors[`package:${i}:price`]}>{(f) => <Input {...f} inputMode="decimal" value={p.price} onChange={(e) => setPackage(i, { price: e.target.value.trim() })} />}</Field>
+              <Button variant="ghost" aria-label={`Remove package ${p.code || i + 1}`} onClick={() => set("packages", v.packages.filter((_, j) => j !== i))}><Trash2 aria-hidden /></Button>
+            </div>
+          ))}
+          {errors.packages ? <p className="text-[12px] text-required">{errors.packages}</p> : null}
+          <div>
+            <Button variant="ghost" size="sm" disabled={v.packages.length >= 50} onClick={() => set("packages", [...v.packages, { code: "", label: "", stand_type: "SHELL_ONE_SIDE", width_m: "2", length_m: "2", currency: "IDR", price: "" }])}>
+              <Plus aria-hidden />Add Package
+            </Button>
+          </div>
+        </div>
       </Section>
       <Section title="Discount and Tax">
         <FieldGrid>
@@ -243,6 +317,18 @@ function SettingsForm({ editionId, settings }: { editionId: string; settings: Qu
             <Field label="of">{(p) => <Input {...p} inputMode="numeric" value={v.vat_base_den} onChange={(e) => set("vat_base_den", e.target.value.trim())} />}</Field>
           </div>
           <Field label="PPh (%)" help="Withheld by the exhibitor, taken off the total. On IDR quotations; each one can turn it off." error={errors.pph_rate}>{(p) => <Input {...p} inputMode="decimal" value={v.pph_rate} onChange={(e) => set("pph_rate", e.target.value.trim())} />}</Field>
+          <div className="flex flex-wrap items-end gap-4 pb-2 md:col-span-2 lg:col-span-3">
+            <span className="text-[13px] text-label">Price includes VAT:</span>
+            {CURRENCIES.map((cur) => (
+              <label key={cur} className="flex items-center gap-2 text-[13px]">
+                <Checkbox
+                  checked={v.vat_included.includes(cur)}
+                  onCheckedChange={(c) => set("vat_included", c === true ? [...v.vat_included, cur] : v.vat_included.filter((x) => x !== cur))}
+                />
+                {cur}
+              </label>
+            ))}
+          </div>
         </FieldGrid>
       </Section>
       <Section title="Terms of Payment">

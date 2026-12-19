@@ -18,21 +18,31 @@ export function QuotationSummary({ q }: { q: QuotationPreview }) {
   const rounding = Number(q.rounding_amount);
   const vat = Number(q.vat_rate) > 0;
   const pph = Number(q.pph_rate) > 0;
-  const size = `${q.width_m && q.length_m ? `${num(q.width_m)} m x ${num(q.length_m)} m = ` : ""}${num(q.area_sqm)} sqm${q.booth_code ? ` (booth ${q.booth_code})` : ""}`;
+  // A package's width and length are of one booth; the area is of them all.
+  const times = q.package_code && q.package_qty > 1 ? ` x ${String(q.package_qty)}` : "";
+  const size = `${q.width_m && q.length_m ? `${num(q.width_m)} m x ${num(q.length_m)} m${times} = ` : ""}${num(q.area_sqm)} sqm${q.booth_code ? ` (booth ${q.booth_code})` : ""}`;
   const beforeRounding = String(Number(q.cost_amount) - rounding);
   const rows: [string, string, boolean?][] = [
     ...(q.title ? ([["Quotation name", q.title]] as [string, string][]) : []),
     ["Stand", label("stand_type", q.stand_type)],
+    ...(q.package_code ? ([["Package", `${q.package_label ?? ""} x ${String(q.package_qty)}`]] as [string, string][]) : []),
     ["Total space booking", size],
     ...(Number(q.complimentary_sqm) > 0 ? ([["Complimentary space", `${num(q.complimentary_sqm)} sqm, charged ${num(q.charged_sqm)} sqm`]] as [string, string][]) : []),
-    [isShell(q.stand_type) ? "Shell scheme cost" : "Raw space cost", `${m(q.stand_rate)} /sqm`],
-    ...(byPercent && isShell(q.stand_type) ? ([["Raw space cost", `${m(q.raw_rate)} /sqm`]] as [string, string][]) : []),
+    ...(q.package_code
+      ? ([["Package cost", `${m(q.stand_rate)} x ${String(q.package_qty)}`]] as [string, string][])
+      : ([[isShell(q.stand_type) ? "Shell scheme cost" : "Raw space cost", `${m(q.stand_rate)} /sqm`]] as [string, string][])),
+    ...(!q.package_code && byPercent && isShell(q.stand_type) ? ([["Raw space cost", `${m(q.raw_rate)} /sqm`]] as [string, string][]) : []),
     ...q.discounts.map((d): [string, string] =>
       d.percent != null
-        ? [`${d.label} ${num(d.percent)}%`, `(${num(q.charged_sqm)} sqm x ${m(q.raw_rate)}) x ${num(d.percent)}% = ${m(d.amount)}`]
+        ? [
+            `${d.label} ${num(d.percent)}%`,
+            q.package_code
+              ? `(${m(q.gross_amount)}) x ${num(d.percent)}% = ${m(d.amount)}`
+              : `(${num(q.charged_sqm)} sqm x ${m(q.raw_rate)}) x ${num(d.percent)}% = ${m(d.amount)}`,
+          ]
         : [d.label, m(d.amount)],
     ),
-    ["Cost of participant", discounted ? `${m(q.gross_amount)} - ${m(q.discount_amount)} = ${m(beforeRounding)}` : `${num(q.charged_sqm)} sqm x ${m(q.stand_rate)} = ${m(beforeRounding)}`],
+    ["Cost of participant", discounted ? `${m(q.gross_amount)} - ${m(q.discount_amount)} = ${m(beforeRounding)}` : q.package_code ? `${m(q.gross_amount)}` : `${num(q.charged_sqm)} sqm x ${m(q.stand_rate)} = ${m(beforeRounding)}`],
     ...(rounding ? ([["Rounding", `${rounding > 0 ? "+" : "-"} ${m(String(Math.abs(rounding)))} = ${m(q.cost_amount)}`]] as [string, string][]) : []),
     ...(vat
       ? ([["VAT", q.vat_manual ? `${m(q.vat_amount)} (typed in)` : `[${m(q.cost_amount)} x tax base ${q.vat_base_num}/${q.vat_base_den}] x ${num(q.vat_rate)}% = ${m(q.vat_amount)}`]] as [string, string][])

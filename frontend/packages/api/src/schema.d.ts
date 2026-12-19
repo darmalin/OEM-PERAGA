@@ -7947,6 +7947,41 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * PackageIn
+         * @description A show sold by whole booth rather than per sqm (INA2027 BAZAR and BYB).
+         */
+        PackageIn: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            stand_type: components["schemas"]["StandType"];
+            /** Width M */
+            width_m: number | string;
+            /** Length M */
+            length_m: number | string;
+            /** Currency */
+            currency: string;
+            /** Price */
+            price: number | string;
+        };
+        /** PackageOut */
+        PackageOut: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            stand_type: components["schemas"]["StandType"];
+            /** Width M */
+            width_m: string;
+            /** Length M */
+            length_m: string;
+            /** Currency */
+            currency: string;
+            /** Price */
+            price: string;
+        };
         /** Page[AuditLogOut] */
         Page_AuditLogOut_: {
             /** Items */
@@ -8818,9 +8853,16 @@ export interface components {
          * @description What staff fill in. Omitted values come from the settings and the lead.
          */
         QuotationIn: {
-            stand_type: components["schemas"]["StandType"];
+            stand_type?: components["schemas"]["StandType"] | null;
             /** Currency */
             currency?: string | null;
+            /** Package Code */
+            package_code?: string | null;
+            /**
+             * Package Qty
+             * @default 1
+             */
+            package_qty: number;
             /** Booth Id */
             booth_id?: string | null;
             /** Booth Code */
@@ -8889,6 +8931,20 @@ export interface components {
             stand_type: components["schemas"]["StandType"];
             /** Currency */
             currency: string;
+            /** Package Code */
+            package_code?: string | null;
+            /** Package Label */
+            package_label?: string | null;
+            /**
+             * Package Qty
+             * @default 1
+             */
+            package_qty: number;
+            /**
+             * Vat Included
+             * @default false
+             */
+            vat_included: boolean;
             /** Booth Code */
             booth_code: string | null;
             /** Width M */
@@ -9002,6 +9058,20 @@ export interface components {
             stand_type: components["schemas"]["StandType"];
             /** Currency */
             currency: string;
+            /** Package Code */
+            package_code?: string | null;
+            /** Package Label */
+            package_label?: string | null;
+            /**
+             * Package Qty
+             * @default 1
+             */
+            package_qty: number;
+            /**
+             * Vat Included
+             * @default false
+             */
+            vat_included: boolean;
             /** Booth Code */
             booth_code: string | null;
             /** Width M */
@@ -9564,6 +9634,12 @@ export interface components {
             event_text?: string | null;
             /** Rates */
             rates?: components["schemas"]["Rate-Input"][];
+            /** Packages */
+            packages?: components["schemas"]["PackageIn"][];
+            /** Vat Included Currencies */
+            vat_included_currencies?: string[];
+            /** Rate Notes */
+            rate_notes?: string | null;
             /** Raw Includes */
             raw_includes?: string | null;
             /** Shell Includes */
@@ -9642,6 +9718,12 @@ export interface components {
             event_text: string | null;
             /** Rates */
             rates: components["schemas"]["Rate-Output"][];
+            /** Packages */
+            packages: components["schemas"]["PackageOut"][];
+            /** Vat Included Currencies */
+            vat_included_currencies: string[];
+            /** Rate Notes */
+            rate_notes: string | null;
             /** Raw Includes */
             raw_includes: string | null;
             /** Shell Includes */

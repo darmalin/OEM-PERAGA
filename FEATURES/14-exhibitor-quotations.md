@@ -19,6 +19,10 @@ discount, VAT, and terms → payments count against the total with VAT.
 - The lead keeps an agreed booth price (`exhibitor_leads.booth_price`, migration 0035), starting at
   the list price and editable ("Change Booth or Price"). A Draft contract's Booth Price is editable and
   the lead follows it; a signed contract stays locked.
+- **Packages** (migration 0052): a show sold by whole booth (INA2027 BAZAR 2x2 and 4x2, BYB 2x3) has
+  packages in its settings; a quotation picks one and a quantity, and a percent discount is a share
+  of the package cost. **VAT-included currencies** (the USD forms) print "Booth price includes VAT".
+  The contract form prints the rate table and packages with the used option marked.
 
 **Quotations** (`app/modules/quotations`, migrations 0036 and 0037)
 - Exhibitors → Quotation Settings (`booth.manage`): code and Start From, company code, place, letter

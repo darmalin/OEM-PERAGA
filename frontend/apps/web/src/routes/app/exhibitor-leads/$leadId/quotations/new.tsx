@@ -45,6 +45,8 @@ const DISCOUNT_LABELS = ["Discount", "Early Bird Discount", "Special Discount"];
 interface Values {
   stand_type: Stand;
   currency: string;
+  package_code: string;
+  package_qty: string;
   booth: { id: string | null; code: string } | null;
   width_m: string;
   length_m: string;
@@ -74,6 +76,11 @@ function rateOf(s: QuotationSettings, currency: string, stand: string): string {
   return s.rates.find((r) => r.currency === currency && r.stand_type === stand)?.rate ?? "";
 }
 
+/** VAT is added on IDR, unless the settings say its prices already include it. */
+function vatOf(s: QuotationSettings, currency: string): boolean {
+  return currency === "IDR" && !s.vat_included_currencies.includes(currency);
+}
+
 function initial(s: QuotationSettings, lead: { company_name: string; contact_name: string; booth_id?: string | null; booth_code?: string | null }, from?: Quotation): Values {
   const currencies = [...new Set(s.rates.map((r) => r.currency))];
   const currency = from?.currency ?? (currencies.includes("IDR") ? "IDR" : (currencies[0] ?? "IDR"));
@@ -81,6 +88,8 @@ function initial(s: QuotationSettings, lead: { company_name: string; contact_nam
   return {
     stand_type: stand,
     currency,
+    package_code: from?.package_code ?? "",
+    package_qty: from ? String(from.package_qty) : "1",
     booth: from ? (from.booth_code ? { id: from.booth_id ?? null, code: from.booth_code } : null) : lead.booth_id && lead.booth_code ? { id: lead.booth_id, code: lead.booth_code } : null,
     width_m: from?.width_m ? String(Number(from.width_m)) : "",
     length_m: from?.length_m ? String(Number(from.length_m)) : "",
@@ -91,7 +100,7 @@ function initial(s: QuotationSettings, lead: { company_name: string; contact_nam
     discounts: from?.discounts.length
       ? from.discounts.map((d) => ({ label: d.label, mode: d.percent != null ? "percent" : "amount", value: String(Number(d.percent ?? d.amount)) }))
       : [{ label: DISCOUNT_LABELS.includes(s.discount_label) ? s.discount_label : "Special Discount", mode: "percent", value: "" }],
-    vat: from ? Number(from.vat_rate) > 0 : currency === "IDR",
+    vat: from ? Number(from.vat_rate) > 0 : vatOf(s, currency),
     vat_amount: from?.vat_manual ? String(Number(from.vat_amount)) : "",
     pph: from ? Number(from.pph_rate) > 0 : currency === "IDR",
     rounded_total: from?.rounded_total ? String(Number(from.rounded_total)) : "",
@@ -121,12 +130,14 @@ function body(v: Values, replaces?: string): QuotationInput {
   return {
     stand_type: v.stand_type,
     currency: v.currency,
+    package_code: v.package_code || null,
+    package_qty: Number(v.package_qty) || 1,
     booth_id: v.booth?.id ?? null,
     booth_code: v.booth && !v.booth.id ? v.booth.code : null,
     width_m: hasSize ? v.width_m : null,
     length_m: hasSize ? v.length_m : null,
     area_sqm: hasSize ? null : opt(v.area_sqm),
-    complimentary_sqm: v.complimentary_sqm || "0",
+    complimentary_sqm: v.package_code ? "0" : v.complimentary_sqm || "0",
     stand_rate: opt(v.stand_rate),
     raw_rate: opt(v.raw_rate),
     discounts: v.discounts
@@ -153,7 +164,9 @@ function body(v: Values, replaces?: string): QuotationInput {
 function check(v: Values): Record<string, string> {
   const e: Record<string, string> = {};
   const hasSize = v.width_m || v.length_m;
-  if (hasSize) {
+  if (v.package_code) {
+    if (!/^\d+$/.test(v.package_qty) || Number(v.package_qty) < 1) e.package_qty = "A whole number, e.g. 2.";
+  } else if (hasSize) {
     if (!NUMBER.test(v.width_m) || Number(v.width_m) <= 0) e.width_m = "Enter the width in metres, e.g. 6.";
     if (!NUMBER.test(v.length_m) || Number(v.length_m) <= 0) e.length_m = "Enter the length in metres, e.g. 21.";
   } else if (!v.booth?.id && (!NUMBER.test(v.area_sqm) || Number(v.area_sqm) <= 0)) {
@@ -240,15 +253,21 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
   }, [payload, valid, leadId]);
 
   const changeRates = (currency: string, stand: Stand) => {
-    setV((s) => ({
-      ...s,
-      currency,
-      stand_type: stand,
-      stand_rate: rateOf(settings, currency, stand),
-      raw_rate: rateOf(settings, currency, rawOf(stand)),
-      vat: currency === s.currency ? s.vat : currency === "IDR",
-      pph: currency === s.currency ? s.pph : currency === "IDR",
-    }));
+    setV((s) => {
+      const pkg = s.package_code
+        ? settings.packages.find((x) => x.code === s.package_code && x.currency === currency)
+        : undefined;
+      return {
+        ...s,
+        currency,
+        stand_type: stand,
+        package_code: pkg ? s.package_code : "",
+        stand_rate: pkg ? String(Number(pkg.price)) : rateOf(settings, currency, stand),
+        raw_rate: pkg ? String(Number(pkg.price)) : rateOf(settings, currency, rawOf(stand)),
+        vat: currency === s.currency ? s.vat : vatOf(settings, currency),
+        pph: currency === s.currency ? s.pph : currency === "IDR",
+      };
+    });
   };
 
   // The terms follow the quotation date until staff change them (30/50/20 before 1 November,
@@ -274,6 +293,34 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
   };
 
   const fieldError = (k: string) => errors[k] ?? serverError?.fields[k];
+  const packageSelected = Boolean(v.package_code);
+  const vatIncluded = settings.vat_included_currencies.includes(v.currency);
+  const packagesHere = settings.packages.filter((x) => x.currency === v.currency);
+  const choosePackage = (code: string) => {
+    if (!code) {
+      setV((s) => ({ ...s, package_code: "", package_qty: "1" }));
+      return;
+    }
+    const pkg =
+      settings.packages.find((x) => x.code === code && x.currency === v.currency) ??
+      settings.packages.find((x) => x.code === code);
+    if (!pkg) return;
+    setV((s) => ({
+      ...s,
+      package_code: pkg.code,
+      package_qty: s.package_qty || "1",
+      stand_type: currentStand(pkg.stand_type),
+      currency: pkg.currency,
+      width_m: String(Number(pkg.width_m)),
+      length_m: String(Number(pkg.length_m)),
+      area_sqm: "",
+      stand_rate: String(Number(pkg.price)),
+      raw_rate: String(Number(pkg.price)),
+      vat: vatOf(settings, pkg.currency),
+      pph: pkg.currency === "IDR",
+    }));
+  };
+
   const pickBooth = (c: BoothChoice) => {
     if (c.kind === "listed") {
       setV((s) => ({ ...s, booth: { id: c.booth.id, code: c.booth.code }, area_sqm: s.width_m ? s.area_sqm : String(Number(c.booth.area_sqm)) }));
@@ -303,9 +350,26 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
           </Section>
           <Section title="Space">
             <FieldGrid>
+              {settings.packages.length > 0 ? (
+                <Field label="Package" help="A whole booth, or per sqm.">
+                  {(p) => (
+                    <Select {...p} value={v.package_code} onChange={(e) => choosePackage(e.target.value)}>
+                      <option value="">Per sqm</option>
+                      {packagesHere.map((x) => (
+                        <option key={`${x.code}:${x.currency}`} value={x.code}>{x.label} ({Number(x.width_m)}x{Number(x.length_m)} m)</option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+              ) : null}
+              {packageSelected ? (
+                <Field label="Quantity" required help="How many packages." error={fieldError("package_qty")}>
+                  {(p) => <Input {...p} inputMode="numeric" value={v.package_qty} onChange={(e) => set("package_qty", e.target.value.trim())} />}
+                </Field>
+              ) : null}
               <Field label="Stand" required>
                 {(p) => (
-                  <Select {...p} value={v.stand_type} onChange={(e) => changeRates(v.currency, e.target.value as Stand)}>
+                  <Select {...p} value={v.stand_type} disabled={packageSelected} onChange={(e) => changeRates(v.currency, e.target.value as Stand)}>
                     {STANDS.map((st) => <option key={st} value={st}>{standLabel(st)}</option>)}
                   </Select>
                 )}
@@ -329,20 +393,28 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
                   )
                 }
               </Field>
-              <Field label="Width (m)" error={fieldError("width_m")}>{(p) => <Input {...p} inputMode="decimal" value={v.width_m} onChange={(e) => set("width_m", e.target.value.trim())} />}</Field>
-              <Field label="Length (m)" error={fieldError("length_m")}>{(p) => <Input {...p} inputMode="decimal" value={v.length_m} onChange={(e) => set("length_m", e.target.value.trim())} />}</Field>
-              <Field label="Area (sqm)" help={v.width_m && v.length_m ? `Width x length: ${Number(v.width_m) * Number(v.length_m) || 0} sqm.` : "When there is no width and length."} error={fieldError("area_sqm")}>
-                {(p) => <Input {...p} inputMode="decimal" disabled={Boolean(v.width_m && v.length_m)} value={v.width_m && v.length_m ? "" : v.area_sqm} onChange={(e) => set("area_sqm", e.target.value.trim())} />}
-              </Field>
-              <Field label="Complimentary Space (sqm)" help="Free space, not charged." error={fieldError("complimentary_sqm")}>{(p) => <Input {...p} inputMode="decimal" value={v.complimentary_sqm} onChange={(e) => set("complimentary_sqm", e.target.value.trim())} />}</Field>
+              {packageSelected ? (
+                <Field label="Size" help="From the package and the quantity.">
+                  {(p) => <Input {...p} readOnly value={`${Number(v.width_m) * Number(v.length_m) * (Number(v.package_qty) || 0)} sqm`} />}
+                </Field>
+              ) : (
+                <>
+                  <Field label="Width (m)" error={fieldError("width_m")}>{(p) => <Input {...p} inputMode="decimal" value={v.width_m} onChange={(e) => set("width_m", e.target.value.trim())} />}</Field>
+                  <Field label="Length (m)" error={fieldError("length_m")}>{(p) => <Input {...p} inputMode="decimal" value={v.length_m} onChange={(e) => set("length_m", e.target.value.trim())} />}</Field>
+                  <Field label="Area (sqm)" help={v.width_m && v.length_m ? `Width x length: ${Number(v.width_m) * Number(v.length_m) || 0} sqm.` : "When there is no width and length."} error={fieldError("area_sqm")}>
+                    {(p) => <Input {...p} inputMode="decimal" disabled={Boolean(v.width_m && v.length_m)} value={v.width_m && v.length_m ? "" : v.area_sqm} onChange={(e) => set("area_sqm", e.target.value.trim())} />}
+                  </Field>
+                  <Field label="Complimentary Space (sqm)" help="Free space, not charged." error={fieldError("complimentary_sqm")}>{(p) => <Input {...p} inputMode="decimal" value={v.complimentary_sqm} onChange={(e) => set("complimentary_sqm", e.target.value.trim())} />}</Field>
+                </>
+              )}
             </FieldGrid>
           </Section>
           <Section title="Price">
             <FieldGrid>
-              <Field label={`${standLabel(v.stand_type)} Rate per sqm (${v.currency})`} required help="From the quotation settings; change it for this company if needed." error={fieldError("stand_rate")}>
+              <Field label={packageSelected ? `Price per Package (${v.currency})` : `${standLabel(v.stand_type)} Rate per sqm (${v.currency})`} required help="From the quotation settings; change it for this company if needed." error={fieldError("stand_rate")}>
                 {(p) => <Input {...p} inputMode="decimal" value={v.stand_rate} onChange={(e) => set("stand_rate", e.target.value.trim())} />}
               </Field>
-              {isShell(v.stand_type) ? (
+              {isShell(v.stand_type) && !packageSelected ? (
                 <Field label={`${standLabel(rawOf(v.stand_type))} Rate per sqm (${v.currency})`} help="The discount is a share of the raw space cost." error={fieldError("raw_rate")}>
                   {(p) => <Input {...p} inputMode="decimal" value={v.raw_rate} onChange={(e) => set("raw_rate", e.target.value.trim())} />}
                 </Field>
@@ -386,11 +458,12 @@ function QuotationForm({ leadId, lead, settings, from, back }: {
           </Section>
           <Section title="Tax and Total">
             <FieldGrid>
-              <div className="flex items-end pb-2">
+              <div className="flex flex-col justify-end gap-1 pb-2">
                 <label className="flex items-center gap-2 text-[13px]">
-                  <Checkbox checked={v.vat} onCheckedChange={(c) => set("vat", c === true)} />
+                  <Checkbox checked={v.vat} disabled={vatIncluded} onCheckedChange={(c) => set("vat", c === true)} />
                   VAT {Number(settings.vat_rate)}% on a {settings.vat_base_num}/{settings.vat_base_den} tax base
                 </label>
+                {vatIncluded ? <p className="text-[12px] text-muted">The {v.currency} prices already include VAT.</p> : fieldError("vat") ? <p role="alert" className="text-[12px] text-danger">{fieldError("vat")}</p> : null}
               </div>
               <div className="flex items-end pb-2">
                 <label className="flex items-center gap-2 text-[13px]">
