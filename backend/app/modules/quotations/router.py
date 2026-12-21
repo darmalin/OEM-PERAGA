@@ -4,10 +4,9 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.modules.quotations import service
 from app.modules.quotations.schemas import (
     QuotationAcceptIn,
@@ -22,7 +21,6 @@ from app.modules.quotations.schemas import (
 )
 
 router = APIRouter(tags=["quotations"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 Read = Depends(require(service.READ))
 Write = Depends(require(service.WRITE))
 ManageSettings = Depends(require(service.SETTINGS))

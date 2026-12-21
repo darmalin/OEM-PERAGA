@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import Depends, Request
+from fastapi import Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,7 @@ from app.core.authorization import AuthContext, Scope
 from app.core.config import get_settings
 from app.core.context import Source, source_var
 from app.core.crypto import sha256_hex
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.errors import (
     AppError,
     Conflict,
@@ -117,9 +117,7 @@ def _parse_device_token(raw: str | None) -> tuple[uuid.UUID, str] | None:
         return None
 
 
-async def require_device(
-    request: Request, session: AsyncSession = Depends(get_session)
-) -> DeviceAuth:
+async def require_device(request: Request, session: Session) -> DeviceAuth:
     """Dependency for /gate/device/* routes: an ACTIVE device on an active gate."""
     parsed = _parse_device_token(request.headers.get(DEVICE_TOKEN_HEADER))
     if parsed is None:

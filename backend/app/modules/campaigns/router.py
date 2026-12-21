@@ -2,11 +2,10 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
 from app.core.context import Source, source_var
-from app.core.db import get_session
+from app.core.db import Session
 from app.modules.campaigns import service
 from app.modules.campaigns.schemas import (
     CampaignLinkIn,
@@ -21,7 +20,6 @@ from app.modules.identity.router import client_ip
 
 router = APIRouter(prefix="/campaign-links", tags=["campaigns"])
 public_router = APIRouter(prefix="/public/campaigns", tags=["public"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("", response_model=list[CampaignLinkOut])

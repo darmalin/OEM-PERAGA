@@ -2,11 +2,10 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, authenticated, require
 from app.core.config import get_settings
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.identity import service
 from app.modules.identity.schemas import (
@@ -38,8 +37,6 @@ from app.modules.identity.schemas import (
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 router = APIRouter(tags=["identity"])
-
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 def client_ip(request: Request) -> str:

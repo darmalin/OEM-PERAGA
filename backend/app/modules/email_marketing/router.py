@@ -5,11 +5,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Query, Response, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import audit
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.errors import NotFound, PermissionDenied, ValidationFailed
 from app.core.validation import Email
 from app.modules.email_marketing import (
@@ -53,7 +52,6 @@ from app.modules.mail.schemas import EmailAccountIn, EmailAccountOut
 
 router = APIRouter(prefix="/email-marketing/workspaces", tags=["email-marketing"])
 public_router = APIRouter(prefix="/public/email-marketing", tags=["email-marketing-public"])
-Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Read = Annotated[AuthContext, Depends(require(service.READ))]
 Manage = Annotated[AuthContext, Depends(require(service.MANAGE))]
 

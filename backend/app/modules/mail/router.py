@@ -2,10 +2,9 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page, PageParams
 from app.modules.mail import service
 from app.modules.mail.schemas import (
@@ -20,7 +19,6 @@ from app.modules.mail.schemas import (
 )
 
 router = APIRouter(tags=["mail"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("/email-accounts", response_model=list[EmailAccountOut])

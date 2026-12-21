@@ -2,10 +2,9 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.checkin import service
 from app.modules.checkin.schemas import (
@@ -38,7 +37,6 @@ router = APIRouter(tags=["gate"])
 # Scanner PWA: authenticated by the device token (X-Device-Token), not a user session,
 # so an offline queue can still sync after the staff session expired.
 device_router = APIRouter(prefix="/gate/device", tags=["gate device"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 Device = Annotated[DeviceAuth, Depends(require_device)]
 
 

@@ -3,8 +3,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import lru_cache
-from typing import Any
+from typing import Annotated, Any
 
+from fastapi import Depends
 from sqlalchemy import DateTime, Integer, MetaData, func
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -76,6 +77,14 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """One unit of work per request: commit on success, roll back on any exception."""
     async with get_sessionmaker()() as session, session.begin():
         yield session
+
+
+# The only way routes and guards get a session. scope="function" commits before the
+# response is sent: with the default "request" scope FastAPI sends the response first,
+# so a client could get 201 for a row it cannot read yet, or for a commit that failed.
+# Every user must go through this alias: the dependency cache keys on the scope, so a
+# bare Depends(get_session) next to it would open a second session in the same request.
+Session = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 
 @asynccontextmanager

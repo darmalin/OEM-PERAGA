@@ -2,10 +2,9 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.exhibitions import service
 from app.modules.exhibitions.schemas import (
@@ -23,7 +22,6 @@ from app.modules.exhibitions.schemas import (
 )
 
 router = APIRouter(tags=["exhibitions"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("/venues", response_model=list[VenueOut])

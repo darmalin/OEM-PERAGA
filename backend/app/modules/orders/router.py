@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.exhibitors import portal as exhibitors_portal
 from app.modules.exhibitors.models import ExhibitorLead
@@ -54,7 +54,6 @@ from app.modules.orders.schemas import (
 )
 
 router = APIRouter(prefix="/order-forms", tags=["order-forms"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 Manage = Depends(require(service.MANAGE))
 Read = Depends(require(*service.READ_PERMISSIONS))

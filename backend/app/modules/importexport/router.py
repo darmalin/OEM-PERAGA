@@ -4,11 +4,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
 from app.core.config import get_settings
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.importexport import export_service, service
 from app.modules.importexport.rules import ImportType
@@ -31,7 +30,6 @@ from app.modules.importexport.schemas import (
 
 router = APIRouter(prefix="/visitor-leads/imports", tags=["imports"])
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-Session = Annotated[AsyncSession, Depends(get_session)]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 

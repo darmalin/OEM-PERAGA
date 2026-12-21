@@ -324,8 +324,9 @@ Catatan Phase 3:
   empat halaman baru masih sederhana dan tidak perlu dependency baru.
 - Ditemukan saat E2E: API melakukan commit **setelah** response terkirim (`get_session` berjalan sebagai
   dependency ber-scope request), jadi data yang baru dibuat bisa belum terlihat oleh request berikutnya, dan
-  klien bisa menerima sukses walau commit gagal. Bukan bagian fitur ini; perbaikannya
-  `Depends(get_session, scope="function")` di semua router. E2E mencoba ulang sekali pada 404 sampai itu diperbaiki.
+  klien bisa menerima sukses walau commit gagal. **Sudah diperbaiki:** semua route dan guard memakai alias
+  `Session` dari `app/core/db.py` (`Depends(get_session, scope="function")`), jadi commit selesai sebelum
+  response dikirim; dijaga oleh `backend/tests/test_session_commit.py`. Retry 404 di E2E sudah dihapus.
 
 ### Phase 4: Review di desk
 - [x] API (`app/modules/orders/review.py`, `orders_router`): antrian (draft tidak pernah tampil; filter status, form, cari perusahaan/nomor; scope lead: edition, team, atau lead sendiri), detail, harga item tambahan (hanya SUBMITTED; item katalog 422 `CATALOG_PRICE`), review Approve / Return (alasan wajib; Approve butuh semua harga 422 `UNPRICED_LINES` dan, untuk order berharga, contract SIGNED 422 `CONTRACT_NOT_SIGNED`), cancel dengan alasan; semua tercatat di audit (`price_line`, `approve`, `return`, `cancel`, `export`). Membaca: `exhibitor_lead.read`; mengubah: `exhibitor_order.review`, keduanya dalam scope lead

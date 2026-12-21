@@ -6,11 +6,10 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
 from app.core.config import get_settings
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.audit.schemas import AuditLogOut
 from app.modules.exhibitors import contacts, portal, service
@@ -60,7 +59,6 @@ from app.modules.exhibitors.schemas import (
 
 router = APIRouter(tags=["exhibitors"])
 portal_router = APIRouter(prefix="/portal", tags=["exhibitor-portal"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 PDF = "application/pdf"
 
 

@@ -2,11 +2,10 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import idempotency
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.mail.schemas import EmailJobOut
 from app.modules.registrations import service
@@ -22,7 +21,6 @@ from app.modules.registrations.schemas import (
 )
 
 router = APIRouter(tags=["registrations"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 IdempotencyHeader = Annotated[str | None, Header(alias="Idempotency-Key")]
 
 

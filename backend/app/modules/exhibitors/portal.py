@@ -7,14 +7,14 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from fastapi import Depends, Request
+from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import audit, ratelimit, sessions
 from app.core.config import get_settings
 from app.core.context import Source, source_var
 from app.core.crypto import sha256_hex
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.errors import (
     NotAuthenticated,
     NotFound,
@@ -43,9 +43,7 @@ class PortalContext:
     session: sessions.SessionData
 
 
-async def portal_account(
-    request: Request, session: AsyncSession = Depends(get_session)
-) -> PortalContext:
+async def portal_account(request: Request, session: Session) -> PortalContext:
     """Dependency for portal routes: a live portal session of an active account."""
     cookie = request.cookies.get(get_settings().portal_session_cookie_name)
     sess = await sessions.load(cookie, sessions.PORTAL) if cookie else None

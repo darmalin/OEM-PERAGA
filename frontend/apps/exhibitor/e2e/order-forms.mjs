@@ -32,18 +32,12 @@ portal.on("console", (m) => m.type() === "error" && !m.text().startsWith("Failed
 const shot = (name) => portal.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
 
 let csrf = "";
-async function staff(method, path, body, retried = false) {
+async function staff(method, path, body) {
   const r = await desk.request.fetch(`${DESK}/api/v1${path}`, {
     method,
     headers: { "X-CSRF-Token": csrf },
     data: body,
   });
-  // The API commits after the response is sent (get_session runs as a request-scoped
-  // dependency), so a record created a moment ago can still be invisible. Retry once.
-  if (r.status() === 404 && !retried) {
-    await desk.waitForTimeout(300);
-    return staff(method, path, body, true);
-  }
   if (!r.ok()) throw new Error(`${method} ${path}: ${r.status()} ${await r.text()}`);
   return r.status() === 204 ? null : r.json();
 }

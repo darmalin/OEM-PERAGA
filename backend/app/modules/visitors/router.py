@@ -2,10 +2,9 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import AuthContext, require
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.pagination import Page
 from app.modules.audit.schemas import AuditLogOut
 from app.modules.registrations import service as registrations_service
@@ -33,7 +32,6 @@ from app.modules.visitors.schemas import (
 )
 
 router = APIRouter(tags=["visitors"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 @router.get("/visitor-leads", response_model=Page[LeadListItem])

@@ -55,6 +55,11 @@ Modules: `identity`, `exhibitions`, `visitors`, `telemarketing`, `registrations`
 ## Transactions
 
 - One unit of work per request: the session dependency opens a transaction and commits at the end if no exception.
+- The commit happens before the response is sent. Routes and guards take the session as `session: Session`
+  (`app/core/db.py`), which is `Depends(get_session, scope="function")`. Never write `Depends(get_session)`
+  directly: FastAPI's default scope closes the dependency after the response, so a client can get 201 for a
+  row its next request cannot see yet, or for a commit that failed. Mixing scopes also opens two sessions in
+  one request. `tests/test_session_commit.py` checks every route.
 - Services do not call `commit()`. Use `session.flush()` when an ID is needed mid-transaction.
 - Worker tasks open their own session per task (or per batch for imports).
 

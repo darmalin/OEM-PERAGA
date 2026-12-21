@@ -10,13 +10,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import Depends, Request
+from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import sessions
 from app.core.config import get_settings
 from app.core.context import actor_id_var
-from app.core.db import get_session
+from app.core.db import Session
 from app.core.errors import NotAuthenticated, NotFound, PermissionDenied
 from app.modules.identity.rules import PERMISSIONS, ScopeType
 
@@ -146,9 +146,7 @@ def require(*permissions: str) -> Callable[..., Awaitable[AuthContext]]:
         if p not in PERMISSIONS:
             raise ValueError(f"unknown permission {p}")
 
-    async def dependency(
-        request: Request, session: AsyncSession = Depends(get_session)
-    ) -> AuthContext:
+    async def dependency(request: Request, session: Session) -> AuthContext:
         ctx = await load_auth(request, session)
         for p in permissions:
             if ctx.has(p):
@@ -159,9 +157,7 @@ def require(*permissions: str) -> Callable[..., Awaitable[AuthContext]]:
     return dependency
 
 
-async def authenticated(
-    request: Request, session: AsyncSession = Depends(get_session)
-) -> AuthContext:
+async def authenticated(request: Request, session: Session) -> AuthContext:
     """Dependency for endpoints any logged-in user may call (e.g. /auth/me)."""
     return await load_auth(request, session)
 
