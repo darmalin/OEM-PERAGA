@@ -9,6 +9,13 @@ import { ActionError, params } from "./shared";
 
 const tags = new Set("p div br h1 h2 h3 h4 b strong i em u s ul ol li blockquote a img hr table tbody thead tr td th span".split(" "));
 
+const styleProperties = new Set(
+  ("color background-color font-family font-size font-weight font-style letter-spacing text-align text-decoration line-height white-space " +
+    "padding padding-top padding-right padding-bottom padding-left margin border border-top border-right border-bottom border-left " +
+    "border-collapse border-spacing border-radius border-top-left-radius border-top-right-radius border-bottom-left-radius border-bottom-right-radius " +
+    "vertical-align width max-width height min-height table-layout display box-sizing direction word-wrap word-break").split(" "),
+);
+
 export function previewHtml(value: string) {
   const template = document.createElement("template");
   template.innerHTML = value;
@@ -18,14 +25,27 @@ export function previewHtml(value: string) {
       continue;
     }
     for (const attr of [...element.attributes]) {
-      const basic = ["alt", "width", "height", "colspan", "rowspan"].includes(attr.name);
+      const basic = ["alt", "width", "height", "colspan", "rowspan"].includes(attr.name)
+        || (["table", "td", "th"].includes(element.localName)
+          && ["border", "cellpadding", "cellspacing", "align", "valign", "bgcolor", "role"].includes(attr.name))
+        || (attr.name === "dir" && /^(ltr|rtl)$/.test(attr.value));
       const link = /^(https?):\/\/[^\s]+$/i.test(attr.value) && (
         (element.localName === "a" && attr.name === "href") || (element.localName === "img" && attr.name === "src")
       );
-      const style = attr.name === "style" && attr.value.split(";").filter(Boolean).every((declaration) =>
-        /^\s*(color|background-color|font-size|font-weight|font-style|text-align|text-decoration|line-height|padding|margin|border|border-collapse|border-radius|max-width|height|vertical-align)\s*:[a-z0-9#,.% -]+$/i.test(declaration)
-      );
-      if (!basic && !link && !style) element.removeAttribute(attr.name);
+      if (attr.name === "style") {
+        const declarations = attr.value.split(";").flatMap((declaration) => {
+          const separator = declaration.indexOf(":");
+          if (separator < 0) return [];
+          const key = declaration.slice(0, separator).trim().toLowerCase();
+          const value = declaration.slice(separator + 1).trim().replace(/\s+/g, " ");
+          return styleProperties.has(key) && /^[a-z0-9#,.% '"-]{1,160}$/i.test(value) ? [`${key}:${value}`] : [];
+        });
+        if (declarations.length) {
+          element.setAttribute("style", declarations.join(";"));
+          continue;
+        }
+      }
+      if (!basic && !link) element.removeAttribute(attr.name);
     }
   }
   return template.innerHTML;
@@ -130,7 +150,7 @@ export function RichEditor({ id, value, onChange, disabled }: {
         <Field label="Email HTML">{(p) => <Textarea {...p} className="min-h-52 font-mono" disabled={busy || disabled} value={value} onChange={(e) => onChange(e.target.value)} />}</Field>
       ) : (
         <div ref={editor} role="textbox" tabIndex={disabled || busy ? -1 : 0} aria-label="Email content" aria-multiline="true" contentEditable={!busy && !disabled}
-          className="min-h-52 rounded-lg border border-line bg-white p-4 break-words text-black [&_a]:text-blue-700 [&_a]:underline [&_img]:max-w-full [&_li]:ml-5 [&_ul]:list-disc"
+          className="min-h-52 max-w-full overflow-x-auto rounded-lg border border-line bg-white p-4 break-words text-black [&_a]:text-blue-700 [&_a]:underline [&_img]:max-w-full [&_li]:ml-5 [&_ul]:list-disc"
           onInput={(event) => onChange(event.currentTarget.innerHTML)}
           onPaste={(event) => {
             event.preventDefault();

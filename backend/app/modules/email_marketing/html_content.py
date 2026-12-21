@@ -37,6 +37,19 @@ TAGS = frozenset(
 )
 VOID = frozenset({"br", "hr", "img"})
 SKIP = frozenset({"script", "style", "iframe", "object", "svg", "template", "head"})
+STYLE_PROPERTIES = frozenset({
+    "color", "background-color", "font-family", "font-size", "font-weight", "font-style",
+    "letter-spacing", "text-align", "text-decoration", "line-height", "white-space",
+    "padding", "padding-top", "padding-right", "padding-bottom", "padding-left", "margin",
+    "border", "border-top", "border-right", "border-bottom", "border-left", "border-collapse",
+    "border-spacing", "border-radius", "border-top-left-radius", "border-top-right-radius",
+    "border-bottom-left-radius", "border-bottom-right-radius", "vertical-align",
+    "width", "max-width", "height", "min-height", "table-layout", "display", "box-sizing",
+    "direction", "word-wrap", "word-break",
+})  # fmt: skip
+STYLE_VALUE = re.compile(r"""[a-zA-Z0-9#,.% '"-]{1,160}""")
+# A width or height attribute: pixels, or a percent with up to three decimals.
+SIZE = re.compile(r"[1-9][0-9]{0,3}(?:\.[0-9]{1,3})?%|[1-9][0-9]{0,3}")
 PLACEHOLDER = re.compile(r"\{(name|email)\}", re.IGNORECASE)
 
 
@@ -74,7 +87,8 @@ class EmailHTML(HTMLParser):
         if tag not in TAGS or self.skipped:
             return
         values = dict(attrs)
-        allowed = {}
+        allowed: dict[str, str] = {}
+        styles: dict[str, str] = {}
         if tag == "a" and (url := values.get("href")) and web_url(url):
             allowed["href"] = self.track(url)
         if tag == "img":
@@ -82,36 +96,33 @@ class EmailHTML(HTMLParser):
             if not web_url(url):
                 return
             allowed = {"src": url, "alt": personalize(values.get("alt") or "", self.fields)}
-            allowed["style"] = "max-width:100%;height:auto;vertical-align:middle"
+            styles.update({"max-width": "100%", "height": "auto", "vertical-align": "middle"})
         for attr in ("width", "height", "colspan", "rowspan"):
             value = values.get(attr) or ""
-            if tag in {"img", "table", "td", "th"} and re.fullmatch(r"[1-9][0-9]{0,3}%?", value):
+            if tag in {"img", "table", "td", "th"} and SIZE.fullmatch(value):
                 allowed[attr] = value
-        # Keep presentation styles while excluding URLs, positioning and executable CSS.
-        styles = []
-        safe_properties = {
-            "color",
-            "background-color",
-            "font-size",
-            "font-weight",
-            "font-style",
-            "text-align",
-            "text-decoration",
-            "line-height",
-            "padding",
-            "margin",
-            "border",
-            "border-collapse",
-            "border-radius",
-            "vertical-align",
-        }
-        for declaration in (values.get("style") or "").lower().split(";"):
+        if tag in {"table", "td", "th"}:
+            for attr in ("border", "cellpadding", "cellspacing"):
+                value = values.get(attr) or ""
+                if tag == "table" and re.fullmatch(r"[0-9]{1,3}", value):
+                    allowed[attr] = value
+            if values.get("align") in ("left", "center", "right"):
+                allowed["align"] = values["align"] or ""
+            if values.get("valign") in ("top", "middle", "bottom", "baseline"):
+                allowed["valign"] = values["valign"] or ""
+            if re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?", values.get("bgcolor") or ""):
+                allowed["bgcolor"] = values["bgcolor"] or ""
+        if values.get("dir") in ("ltr", "rtl"):
+            allowed["dir"] = values["dir"] or ""
+        if tag == "table" and values.get("role") == "presentation":
+            allowed["role"] = "presentation"
+        for declaration in (values.get("style") or "").split(";"):
             key, _, value = declaration.partition(":")
-            key, value = key.strip(), value.strip()
-            if key in safe_properties and re.fullmatch(r"[a-z0-9#,.% -]{1,80}", value):
-                styles.append(f"{key}:{value}")
+            key, value = key.strip().lower(), " ".join(value.split())
+            if key in STYLE_PROPERTIES and STYLE_VALUE.fullmatch(value):
+                styles[key] = value
         if styles:
-            allowed["style"] = ";".join(filter(None, [allowed.get("style"), *styles]))
+            allowed["style"] = ";".join(f"{key}:{value}" for key, value in styles.items())
         attrs_out = "".join(
             f' {key}="{escape(value, quote=True)}"' for key, value in allowed.items()
         )

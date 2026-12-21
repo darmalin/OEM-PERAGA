@@ -1,7 +1,7 @@
 import { api, call, upload, type Schemas } from "@ems/api";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Bold, Italic, Trash2 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
 
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
@@ -61,12 +61,19 @@ function HtmlPreview({ html }: { html: string }) {
     observer.observe(body);
     resize();
 
-    // Keep links visible in the preview without navigating away from the email.
-    const keepPreview = (click: MouseEvent) => click.preventDefault();
-    body.addEventListener("click", keepPreview);
+    function openPreviewLink(click: MouseEvent) {
+      const target = click.target as Element | null;
+      const address = target?.closest("a[href]")?.getAttribute("href");
+      if (!address) return;
+      click.preventDefault();
+      if (/^https?:\/\/[^\s]+$/i.test(address)) {
+        window.open(address, "_blank", "noopener,noreferrer");
+      }
+    }
+    body.addEventListener("click", openPreviewLink);
     dispose.current = () => {
       observer.disconnect();
-      body.removeEventListener("click", keepPreview);
+      body.removeEventListener("click", openPreviewLink);
     };
   }
 
@@ -74,10 +81,10 @@ function HtmlPreview({ html }: { html: string }) {
     <iframe
       title="HTML email preview"
       sandbox="allow-same-origin"
-      className="block h-12 w-full border-0"
+      className="block h-12 w-full min-w-[624px] border-0"
       referrerPolicy="no-referrer"
       onLoad={fitContent}
-      srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><style>body{display:flow-root;box-sizing:border-box;font:16px Arial;margin:0;padding:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${previewHtml(html)}`}
+      srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><style>body{display:flow-root;box-sizing:border-box;font:16px Arial;margin:0;padding:12px;overflow-wrap:break-word}p,span,h1,h2,h3,h4{margin:0;padding:0}img{max-width:100%;height:auto}table{max-width:100%}</style>${previewHtml(html)}`}
     />
   );
 }
@@ -179,11 +186,11 @@ function TemplateEditor({ id, template, manage, close }: { id: string; template?
             {(p) => <Textarea {...p} value={subjects} onChange={(event) => setSubjects(event.target.value)} />}
           </Field>
         </fieldset>
-        <div className="grid gap-5 border-t border-line p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t border-line p-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <fieldset disabled={save.isPending || pdf.isPending || !manage} className="min-w-0 space-y-4">
             <div className="flex flex-wrap gap-2">
               {types.map(([kind, label]) => (
-                <Fragment key={kind}>
+                <div key={kind} className="flex shrink-0 gap-2">
                   <Button type="button" variant="secondary" disabled={blocks.length >= 50} onClick={() => {
                     setBlocks([...blocks, newBlock(kind)]);
                     select(blocks.length);
@@ -200,7 +207,7 @@ function TemplateEditor({ id, template, manage, close }: { id: string; template?
                       }} />
                     </>
                   )}
-                </Fragment>
+                </div>
               ))}
             </div>
             <Field label="Content block">
@@ -243,7 +250,11 @@ function TemplateEditor({ id, template, manage, close }: { id: string; template?
               {blocks.map((block, index) => block.kind === "artwork" && block.cells ? (
                 <ArtworkPreview key={index} cells={block.cells} />
               ) : block.kind === "html" ? (
-                <HtmlPreview key={index} html={block.html ?? ""} />
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users can scroll the preview.
+                <div key={index} role="region" aria-label="Scrollable HTML preview" tabIndex={0}
+                  className="max-h-[70vh] overflow-auto 2xl:max-h-none">
+                  <HtmlPreview html={block.html ?? ""} />
+                </div>
               ) : (
                 <div key={index} style={{
                   color: block.color, fontSize: block.size ?? 16, textAlign: block.align,
